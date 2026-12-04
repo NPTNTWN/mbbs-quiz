@@ -44,6 +44,7 @@ function renderWritten() {
         container.innerHTML = `<div class="score-board"><h2>Written practice complete</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button><button class="nav-btn score-secondary" onclick="switchMode('mcq')">Switch to MCQ</button></div></div>`;
         return;
     }
+    updatePracticeNextButton();
     const q = writtenQuestionBank[writtenIndex];
     if (!writtenReview) writtenVisited[q.id] = true;
     document.getElementById("stats-tracker").innerText = `${writtenReview ? "Review · " : ""}Question ${writtenIndex + 1} / ${writtenQuestionBank.length}`;
@@ -79,8 +80,19 @@ function renderWritten() {
 
 function beginWritten() { writtenStage = "active"; renderWritten(); startTimer(); saveCurrentSession(); }
 function writtenNext() {
-    if (writtenIndex < writtenQuestionBank.length - 1) writtenIndex++;
-    else { writtenStage = "complete"; writtenReview = false; stopTimer(); }
+    if (writtenIndex === writtenQuestionBank.length - 1) {
+        if (writtenReview) backToResults();
+        else requestFinish();
+        return;
+    }
+    writtenIndex++;
+    renderWritten();
+    saveCurrentSession();
+}
+function finishWritten() {
+    writtenStage = "complete";
+    writtenReview = false;
+    stopTimer();
     renderWritten();
     saveCurrentSession();
 }

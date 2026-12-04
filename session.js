@@ -31,7 +31,7 @@ function switchMode(mode) {
     } else {
         writtenClock = { elapsed: elapsedSeconds, paused: isPaused };
     }
-    document.getElementById("pause-overlay").style.display = "none";
+    closePracticeOverlay();
     isPaused = false;
     practiceMode = mode;
     try { localStorage.setItem("mbbsquiz:lastmode:" + chosenQuiz.id, mode); } catch (e) {}
@@ -74,7 +74,7 @@ function switchMode(mode) {
 
 function restorePracticeTimer() {
     document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
-    if (isPaused) document.getElementById("pause-overlay").style.display = "flex";
+    if (isPaused) showPauseOverlay();
     else startTimer();
 }
 
@@ -180,7 +180,10 @@ function continueSaved() {
 }
 function restartMode() {
     if (!confirm("Restart this practice mode and delete its saved progress?")) return;
-    stopTimer(); isPaused = false; document.getElementById("pause-overlay").style.display = "none";
+    resetPracticeMode();
+}
+function resetPracticeMode() {
+    stopTimer(); isPaused = false; closePracticeOverlay();
     try { localStorage.removeItem(sessionKey(practiceMode)); } catch (e) {}
     elapsedSeconds = 0;
     document.getElementById("timer-row").style.display = "none";
@@ -205,4 +208,91 @@ function reviewMCQ() {
 function backToResults() {
     if (practiceMode === "mcq") showFinalScore(document.getElementById("quiz-container"), true);
     else { writtenReview = false; renderWritten(); }
+}
+
+let practiceOverlay = "";
+let finishWasRunning = false;
+
+function practicePosition() {
+    return practiceMode === "mcq"
+        ? { index: currentQuestionIndex, total: activeQuestions.length, review: mcqReview }
+        : { index: writtenIndex, total: writtenQuestionBank.length, review: writtenReview };
+}
+
+function updatePracticeNextButton() {
+    const { index, total, review } = practicePosition();
+    document.getElementById("next-btn").textContent = index < total - 1
+        ? "Next →" : review ? "Back to Results" : "Finish Practice";
+}
+
+function showPracticeOverlay(kind, title, message, primary, primaryAction, secondary, secondaryAction) {
+    practiceOverlay = kind;
+    const overlay = document.getElementById("pause-overlay");
+    document.getElementById("pause-card").innerHTML =
+        '<h2 id="practice-dialog-title" class="pause-title">' + title + '</h2>' +
+        '<p class="pause-sub">' + message + '</p>' +
+        '<div class="practice-dialog-actions">' +
+        '<button type="button" class="nav-btn practice-primary" onclick="' + primaryAction + '">' + primary + '</button>' +
+        '<button type="button" class="nav-btn" onclick="' + secondaryAction + '">' + secondary + '</button></div>';
+    document.querySelector(".container").inert = true;
+    overlay.style.display = "flex";
+    document.querySelector("#pause-card button").focus();
+}
+
+function closePracticeOverlay() {
+    practiceOverlay = "";
+    document.querySelector(".container").inert = false;
+    document.getElementById("pause-overlay").style.display = "none";
+}
+
+function showPauseOverlay() {
+    const { index, total } = practicePosition();
+    showPracticeOverlay("pause", "Paused", "Question " + (index + 1) + " of " + total + " · " + formatTime(elapsedSeconds),
+        "Continue", "resumeQuiz()", "Start Again", "confirmStartAgain()");
+}
+
+function resumeFromBackdrop() {
+    if (practiceOverlay === "pause") resumeQuiz();
+}
+
+function confirmStartAgain() {
+    showPracticeOverlay("restart", "Start again?",
+        "Only this practice mode will be reset. Other progress and best scores will be preserved.",
+        "Start fresh", "resetPracticeMode()", "Cancel", "showPauseOverlay()");
+}
+
+function answeredMCQCount() {
+    return activeQuestions.filter(q => q.userAnswer !== null).length;
+}
+
+function requestFinish() {
+    const { total, review } = practicePosition();
+    const stage = practiceMode === "mcq" ? mcqStage : writtenStage;
+    if (stage !== "active" || review || practiceOverlay) return;
+    finishWasRunning = timerId !== null;
+    stopTimer();
+    saveCurrentSession();
+    const message = practiceMode === "mcq"
+        ? answeredMCQCount() + " of " + total + " questions answered. Unanswered questions remain unanswered."
+        : Object.keys(writtenVisited).length + " of " + total + " questions viewed.";
+    showPracticeOverlay("finish", "Finish practice?", message,
+        "Finish Practice", "confirmFinish()", "Keep practising", "cancelFinish()");
+}
+
+function cancelFinish() {
+    if (practiceOverlay !== "finish") return;
+    closePracticeOverlay();
+    if (finishWasRunning && !document.hidden) startTimer();
+    else if (finishWasRunning) {
+        isPaused = true;
+        showPauseOverlay();
+        saveCurrentSession();
+    }
+}
+
+function confirmFinish() {
+    if (practiceOverlay !== "finish") return;
+    closePracticeOverlay();
+    if (practiceMode === "mcq") showFinalScore(document.getElementById("quiz-container"));
+    else finishWritten();
 }

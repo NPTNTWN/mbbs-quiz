@@ -30,7 +30,10 @@
         <!-- TIMER block 1 of 2: delete this block if you did NOT add the timer -->
         <div class="timer-row" id="timer-row" style="display:none">
             <span id="timer-display" class="timer-display">⏱ 00:00</span>
-            <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">⏸ Pause</button>
+            <div class="timer-actions">
+                <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">Pause</button>
+                <button class="pause-btn" onclick="requestFinish()">Finish</button>
+            </div>
         </div>
 
         <div class="progress-bar-container">
@@ -52,11 +55,8 @@
     </div>
 
     <!-- TIMER block 2 of 2: delete this block if you did NOT add the timer -->
-    <div class="pause-overlay" id="pause-overlay" onclick="resumeQuiz()">
-        <div class="pause-card">
-            <div class="pause-title">⏸ Paused</div>
-            <div class="pause-sub">The timer is stopped. Click anywhere to continue.</div>
-        </div>
+    <div class="pause-overlay" id="pause-overlay" onclick="if (event.target === this) resumeFromBackdrop()">
+        <div class="pause-card" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="practice-dialog-title"></div>
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->

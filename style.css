@@ -400,3 +400,10 @@ body {
 .score-board .score-actions .score-secondary:hover { background: var(--hover); }
 .review-controls { margin-top: 12px; text-align: center; }
 .review-controls .nav-btn { width: 100%; max-width: 240px; }
+
+/* Practice controls */
+.timer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pause-card { box-sizing: border-box; width: min(360px, calc(100% - 32px)); padding: 24px; }
+.pause-title { margin: 0; }
+.practice-dialog-actions { display: grid; gap: 8px; margin-top: 16px; }
+.practice-dialog-actions .practice-primary { background: var(--accent); border-color: var(--accent); color: #fff; }

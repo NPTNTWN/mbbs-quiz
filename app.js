@@ -64,6 +64,7 @@
             
             updateQuestionMapUI();
 
+            updatePracticeNextButton();
             const q = activeQuestions[currentQuestionIndex];
             let html = q.caseText ? `<div class="case-box">${q.caseText}</div>` : "";
 if (q.images) {
@@ -113,6 +114,11 @@ html += `<div class="question-text">${q.question}</div>`;
 
         function nextQuestion() {
             if (practiceMode === "written") { writtenNext(); return; }
+            if (currentQuestionIndex === activeQuestions.length - 1) {
+                if (mcqReview) backToResults();
+                else requestFinish();
+                return;
+            }
             if (currentQuestionIndex < activeQuestions.length) {
                 currentQuestionIndex++;
                 loadQuestion();
@@ -138,11 +144,13 @@ html += `<div class="question-text">${q.question}</div>`;
 function showFinalScore(container, restored = false) {
     mcqStage = "complete";
     mcqReview = false;
-    if (!restored) saveBestResult();      // <-- NEW LINE (saves your best score and time in this browser)
+    const answered = answeredMCQCount();
+    const unanswered = activeQuestions.length - answered;
+    if (!restored && unanswered === 0) saveBestResult();
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
     document.getElementById("progress-fill").style.width = "100%";
-    document.getElementById("stats-tracker").innerText = "Quiz Complete";
+    document.getElementById("stats-tracker").innerText = unanswered ? "Partial practice finished" : "Quiz Complete";
     document.getElementById("question-map").style.display = "none";
     document.querySelector(".nav-controls").style.display = "none";
     document.getElementById("review-controls").style.display = "none";
@@ -158,6 +166,7 @@ function showFinalScore(container, restored = false) {
         <div class="score-board">
             <h2 style="font-size: 2em; margin-bottom: 10px;">Final Score: ${score} / ${activeQuestions.length}</h2>
             <p style="font-size: 1.2em; color: #64748b;">You scored ${percentage}%</p>
+            <p>${answered} answered · ${unanswered} unanswered</p>
             <div class="time-summary">
                 <div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div>
                 <div><span>Average per question</span><b>${formatTime(avg)}</b></div>
@@ -209,14 +218,14 @@ function showFinalScore(container, restored = false) {
             if (timerId === null || isPaused) return;
             stopTimer();
             isPaused = true;
-            document.getElementById("pause-overlay").style.display = "flex";
+            showPauseOverlay();
             saveCurrentSession();
         }
 
         function resumeQuiz() {     
             if (!isPaused) return;
             isPaused = false;
-            document.getElementById("pause-overlay").style.display = "none";
+            closePracticeOverlay();
             startTimer();
             saveCurrentSession();
         }
