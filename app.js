@@ -51,12 +51,13 @@
             document.getElementById("prev-btn").disabled = (currentQuestionIndex === 0);
             
             if (currentQuestionIndex >= activeQuestions.length) {
-                showFinalScore(container);
+                showFinalScore(container, mcqReview);
                 return;
             }
 
+            document.getElementById("review-controls").style.display = mcqReview ? "block" : "none";
             document.getElementById("stats-tracker").innerText = 
-                `Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | Score: ${score}`;
+                `${mcqReview ? "Review · " : ""}Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | Score: ${score}`;
             
             let progressPercentage = (currentQuestionIndex / activeQuestions.length) * 100;
             document.getElementById("progress-fill").style.width = progressPercentage + "%";
@@ -73,7 +74,7 @@ if (q.images) {
 html += `<div class="question-text">${q.question}</div>`;       
             
             q.options.forEach((opt, index) => {
-                let extraClass = "";
+                let extraClass = mcqReview ? "disabled" : "";
                 if (q.userAnswer !== null) {
                     if (index === q.answerIndex) extraClass = "correct disabled"; 
                     else if (index === q.userAnswer) extraClass = "incorrect disabled"; 
@@ -90,7 +91,7 @@ html += `<div class="question-text">${q.question}</div>`;
 
         function checkAnswer(btn, selected, correct) {
             const q = activeQuestions[currentQuestionIndex];
-            if (q.userAnswer !== null) return; 
+            if (q.userAnswer !== null || mcqReview) return;
 
             q.userAnswer = selected;
             const allBtns = document.querySelectorAll(".option-btn");
@@ -107,6 +108,7 @@ html += `<div class="question-text">${q.question}</div>`;
                 allBtns[correct].classList.add("correct"); 
             }
             updateQuestionMapUI();
+            saveCurrentSession();
         }
 
         function nextQuestion() {
@@ -114,6 +116,7 @@ html += `<div class="question-text">${q.question}</div>`;
             if (currentQuestionIndex < activeQuestions.length) {
                 currentQuestionIndex++;
                 loadQuestion();
+                saveCurrentSession();
             }
         }
 
@@ -122,23 +125,27 @@ html += `<div class="question-text">${q.question}</div>`;
             if (currentQuestionIndex > 0) {
                 currentQuestionIndex--;
                 loadQuestion();
+                saveCurrentSession();
             }
         }
 
         function jumpToQuestion(index) {
             currentQuestionIndex = index;
             loadQuestion();
+            saveCurrentSession();
         }
 
-function showFinalScore(container) {
+function showFinalScore(container, restored = false) {
     mcqStage = "complete";
-    saveBestResult();      // <-- NEW LINE (saves your best score and time in this browser)
+    mcqReview = false;
+    if (!restored) saveBestResult();      // <-- NEW LINE (saves your best score and time in this browser)
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
     document.getElementById("progress-fill").style.width = "100%";
     document.getElementById("stats-tracker").innerText = "Quiz Complete";
     document.getElementById("question-map").style.display = "none";
     document.querySelector(".nav-controls").style.display = "none";
+    document.getElementById("review-controls").style.display = "none";
 
     let percentage = Math.round((score / activeQuestions.length) * 100);
 
@@ -156,9 +163,14 @@ function showFinalScore(container) {
                 <div><span>Average per question</span><b>${formatTime(avg)}</b></div>
                 <div><span>Slowest question</span><b>#${slowest + 1} (${formatTime(questionSeconds[slowest])})</b></div>
             </div>
-            <button class="nav-btn" style="margin-top:30px; font-size: 1.1em;" onclick="location.reload()">Restart Quiz</button>
+            <div class="score-actions">
+                <button class="nav-btn score-primary" onclick="reviewMCQ()">Review Questions</button>
+                <button class="nav-btn score-secondary" onclick="restartMode()">Restart</button>
+                ${typeof writtenQuestionBank !== "undefined" && writtenQuestionBank.length ? `<button class="nav-btn score-secondary" onclick="switchMode('written')">Switch to Written</button>` : ""}
+            </div>
         </div>
     `;
+    if (!restored) saveCurrentSession();
 }
         
 
@@ -180,9 +192,11 @@ function showFinalScore(container) {
         function startTimer() {
             if (timerId !== null) return;
             timerId = setInterval(() => {
+                if (document.hidden) { pauseQuiz(); return; }
                 elapsedSeconds++;
                 if (practiceMode === "mcq") questionSeconds[currentQuestionIndex] = (questionSeconds[currentQuestionIndex] || 0) + 1;
                 document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
+                if (elapsedSeconds % 10 === 0) saveCurrentSession();
             }, 1000);
         }
 
@@ -196,6 +210,7 @@ function showFinalScore(container) {
             stopTimer();
             isPaused = true;
             document.getElementById("pause-overlay").style.display = "flex";
+            saveCurrentSession();
         }
 
         function resumeQuiz() {     
@@ -203,17 +218,20 @@ function showFinalScore(container) {
             isPaused = false;
             document.getElementById("pause-overlay").style.display = "none";
             startTimer();
+            saveCurrentSession();
         }
 
         // Pause automatically when the tab is hidden (switch tab, minimize, lock the phone)
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) pauseQuiz();
+            saveCurrentSession();
         });
         // Some phones fire pagehide instead of visibilitychange when switching apps
-        window.addEventListener("pagehide", pauseQuiz);
+        window.addEventListener("pagehide", () => { pauseQuiz(); saveCurrentSession(); });
 
         // ===================== START SCREEN =====================
         function showStartScreen() {
+            document.getElementById("review-controls").style.display = "none";
             document.getElementById("question-map").style.display = "none";
             document.querySelector(".nav-controls").style.display = "none";
             document.getElementById("stats-tracker").innerText = "";
@@ -235,6 +253,7 @@ function showFinalScore(container) {
             document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
             loadQuestion();
             startTimer();
+            saveCurrentSession();
         }
 
  

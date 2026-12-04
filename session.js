@@ -1,4 +1,4 @@
-// Coordinate the two in-memory practice sessions. Nothing is saved on reload.
+// Coordinate the two practice sessions and their local saved progress.
 let practiceMode = "mcq";
 let mcqStage = "start";
 let mcqSession = null;
@@ -10,6 +10,8 @@ function loadWrittenBank(path) {
     script.onload = function () {
         if (typeof writtenQuestionBank !== "undefined" && writtenQuestionBank.length) {
             document.getElementById("practice-modes").style.display = "flex";
+            initializeSavedWritten();
+            if (practiceMode === "mcq" && mcqStage === "complete" && !mcqReview) showFinalScore(document.getElementById("quiz-container"), true);
         }
     };
     script.onerror = function () {
@@ -21,6 +23,7 @@ function loadWrittenBank(path) {
 
 function switchMode(mode) {
     if (mode === practiceMode) return;
+    saveCurrentSession();
     stopTimer();
     if (practiceMode === "mcq") {
         mcqSession = { elapsed: elapsedSeconds, paused: isPaused,
@@ -31,6 +34,7 @@ function switchMode(mode) {
     document.getElementById("pause-overlay").style.display = "none";
     isPaused = false;
     practiceMode = mode;
+    try { localStorage.setItem("mbbsquiz:lastmode:" + chosenQuiz.id, mode); } catch (e) {}
     ["mcq", "written"].forEach(function (name) {
         const button = document.getElementById("mode-" + name);
         button.classList.toggle("active", name === mode);
@@ -39,13 +43,15 @@ function switchMode(mode) {
     if (mode === "written") {
         elapsedSeconds = writtenClock.elapsed;
         isPaused = writtenClock.paused;
-        renderWritten();
-        if (writtenStage === "active") restorePracticeTimer();
+        if (pendingWritten) continueSaved();
+        else { renderWritten(); if (writtenStage === "active" && !writtenReview) restorePracticeTimer(); }
     } else {
         elapsedSeconds = mcqSession.elapsed;
         isPaused = mcqSession.paused;
         document.getElementById("progress-fill").style.width = "0%";
-        if (mcqStage === "start") {
+        if (pendingMCQ) {
+            continueSaved();
+        } else if (mcqStage === "start") {
             document.getElementById("timer-row").style.display = "none";
             showStartScreen();
         } else if (mcqStage === "complete") {
@@ -54,14 +60,14 @@ function switchMode(mode) {
             document.querySelector(".nav-controls").style.display = "none";
             document.getElementById("stats-tracker").innerText = "Quiz Complete";
             document.getElementById("progress-fill").style.width = "100%";
-            document.getElementById("quiz-container").innerHTML = mcqSession.completion;
+            showFinalScore(document.getElementById("quiz-container"), true);
         } else {
             buildQuestionMap();
             document.getElementById("question-map").style.display = "";
             document.querySelector(".nav-controls").style.display = "";
             document.getElementById("timer-row").style.display = "flex";
             loadQuestion();
-            restorePracticeTimer();
+            if (!mcqReview) restorePracticeTimer();
         }
     }
 }
@@ -70,4 +76,117 @@ function restorePracticeTimer() {
     document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
     if (isPaused) document.getElementById("pause-overlay").style.display = "flex";
     else startTimer();
+}
+
+// Versioned snapshots store answers and progress, never the question banks.
+const SESSION_SCHEMA = 1;
+let pendingMCQ = null;
+let pendingWritten = null;
+let mcqReview = false;
+let writtenReview = false;
+let savedLastMode = "mcq";
+
+function bankSignature(bank) {
+    const text = JSON.stringify(bank);
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return (hash >>> 0).toString(16) + ":" + text.length;
+}
+function sessionKey(mode) { return "mbbsquiz:session:" + chosenQuiz.id + ":" + mode; }
+function readSession(mode, bank) {
+    try {
+        const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
+        if (!value || value.schema !== SESSION_SCHEMA || value.bank !== bankSignature(bank) ||
+            !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
+            value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
+            typeof value.paused !== "boolean") return null;
+        if (mode === "mcq") {
+            if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
+                !value.answers.every((answer, i) => answer === null || (Number.isInteger(answer) && answer >= 0 && answer < bank[i].options.length)) ||
+                !Array.isArray(value.times) || value.times.length !== bank.length ||
+                !value.times.every(t => Number.isInteger(t) && t >= 0) ||
+                value.score !== value.answers.reduce((n, a, i) => n + (a !== null && a === bank[i].answerIndex ? 1 : 0), 0)) return null;
+        } else {
+            if (value.index >= bank.length || !value.visited || typeof value.visited !== "object" ||
+                !value.revealed || typeof value.revealed !== "object" || Array.isArray(value.visited) || Array.isArray(value.revealed)) return null;
+            const ids = bank.map(q => q.id);
+            if (!Object.keys(value.visited).every(id => ids.includes(id) && value.visited[id] === true)) return null;
+            const keys = [];
+            bank.forEach((q, i) => { if (q.type === "case") q.subquestions.forEach((sub, j) => keys.push("sub-" + i + "-" + j)); else keys.push("question-" + i); });
+            if (!Object.keys(value.revealed).every(key => keys.includes(key) && typeof value.revealed[key] === "boolean")) return null;
+        }
+        if (value.stage === "active" && value.index >= bank.length) return null;
+        return value;
+    } catch (e) { return null; }
+}
+function saveCurrentSession() {
+    if (typeof chosenQuiz === "undefined" || !chosenQuiz) return;
+    let data;
+    if (practiceMode === "mcq") {
+        if (pendingMCQ || mcqStage === "start" || !activeQuestions.length) return;
+        data = { schema: SESSION_SCHEMA, bank: bankSignature(myQuestionBank), stage: mcqStage,
+            index: currentQuestionIndex, answers: activeQuestions.map(q => q.userAnswer), score: score,
+            elapsed: elapsedSeconds, times: questionSeconds, paused: isPaused };
+    } else {
+        if (pendingWritten || writtenStage === "start" || typeof writtenQuestionBank === "undefined") return;
+        data = { schema: SESSION_SCHEMA, bank: bankSignature(writtenQuestionBank), stage: writtenStage,
+            index: writtenIndex, visited: writtenVisited, revealed: writtenRevealed,
+            elapsed: elapsedSeconds, paused: isPaused };
+    }
+    try {
+        const key = sessionKey(practiceMode), value = JSON.stringify(data);
+        if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    } catch (e) { /* Practice continues in memory when storage is unavailable. */ }
+}
+function initializeSavedMCQ() {
+    pendingMCQ = readSession("mcq", myQuestionBank);
+    try { savedLastMode = localStorage.getItem("mbbsquiz:lastmode:" + chosenQuiz.id) || "mcq"; } catch (e) {}
+    if (pendingMCQ) continueSaved();
+}
+function initializeSavedWritten() {
+    pendingWritten = readSession("written", writtenQuestionBank);
+    if (savedLastMode === "written") switchMode("written");
+}
+function continueSaved() {
+    if (practiceMode === "mcq") {
+        const data = pendingMCQ; pendingMCQ = null;
+        activeQuestions = myQuestionBank.map((q, i) => ({ ...q, userAnswer: data.answers[i] }));
+        currentQuestionIndex = data.index; score = data.score; questionSeconds = data.times.slice();
+        elapsedSeconds = data.elapsed; isPaused = data.stage === "active"; mcqStage = data.stage; mcqReview = false;
+        if (mcqStage === "complete") showFinalScore(document.getElementById("quiz-container"), true);
+        else { buildQuestionMap(); document.getElementById("question-map").style.display = ""; document.querySelector(".nav-controls").style.display = ""; document.getElementById("timer-row").style.display = "flex"; loadQuestion(); restorePracticeTimer(); }
+    } else {
+        const data = pendingWritten; pendingWritten = null;
+        writtenStage = data.stage; writtenIndex = data.index; writtenVisited = data.visited; writtenRevealed = data.revealed;
+        elapsedSeconds = data.elapsed; isPaused = data.stage === "active"; writtenReview = false;
+        renderWritten(); if (writtenStage === "active") restorePracticeTimer();
+    }
+}
+function restartMode() {
+    if (!confirm("Restart this practice mode and delete its saved progress?")) return;
+    stopTimer(); isPaused = false; document.getElementById("pause-overlay").style.display = "none";
+    try { localStorage.removeItem(sessionKey(practiceMode)); } catch (e) {}
+    elapsedSeconds = 0;
+    document.getElementById("timer-row").style.display = "none";
+    document.getElementById("progress-fill").style.width = "0%";
+    document.getElementById("review-controls").style.display = "none";
+    if (practiceMode === "mcq") {
+        pendingMCQ = null; mcqStage = "start"; mcqReview = false; score = 0; currentQuestionIndex = 0; questionSeconds = [];
+        startQuiz();
+    } else {
+        pendingWritten = null; writtenStage = "start"; writtenReview = false; writtenIndex = 0; writtenVisited = {}; writtenRevealed = {};
+        renderWritten();
+    }
+}
+function reviewMCQ() {
+    stopTimer(); isPaused = false; document.getElementById("pause-overlay").style.display = "none";
+    mcqReview = true; currentQuestionIndex = 0; buildQuestionMap();
+    document.getElementById("question-map").style.display = "";
+    document.querySelector(".nav-controls").style.display = "";
+    loadQuestion();
+}
+
+function backToResults() {
+    if (practiceMode === "mcq") showFinalScore(document.getElementById("quiz-container"), true);
+    else { writtenReview = false; renderWritten(); }
 }

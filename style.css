@@ -392,3 +392,11 @@ body {
 .written-text, .written-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
 .written-subquestion { margin: 18px 0; }
 .written-reveal { margin: 4px 0 10px; }
+
+/* Results and review controls */
+.score-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; max-width: 240px; margin: 28px auto 0; }
+.score-board .score-actions .nav-btn { flex: none; width: 100%; }
+.score-board .score-actions .score-secondary { background: var(--card); border-color: var(--line); color: var(--text); }
+.score-board .score-actions .score-secondary:hover { background: var(--hover); }
+.review-controls { margin-top: 12px; text-align: center; }
+.review-controls .nav-btn { width: 100%; max-width: 240px; }

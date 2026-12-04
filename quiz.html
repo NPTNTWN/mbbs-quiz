@@ -46,6 +46,8 @@
             <button id="next-btn" class="nav-btn" onclick="nextQuestion()">Next &#8594;</button>
         </div>
 
+        <div id="review-controls" class="review-controls" style="display:none"><button class="nav-btn" onclick="backToResults()">Back to Results</button></div>
+
         <div class="site-footer" id="site-footer"></div>
     </div>
 
@@ -98,6 +100,7 @@
             dataScript.onload = function () {
                 showProgressNotice();   // show the notice if needed
                 startQuiz();            // then start the quiz
+                initializeSavedMCQ();
                 if (chosenQuiz.writtenFile) loadWrittenBank(chosenQuiz.writtenFile);
             };
             dataScript.onerror = () => {

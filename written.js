@@ -21,30 +21,32 @@ function writtenAnswer(key, answer) {
 function toggleWrittenAnswer(key) {
     writtenRevealed[key] = !writtenRevealed[key];
     renderWritten();
+    saveCurrentSession();
 }
 
 function renderWritten() {
     const container = document.getElementById("quiz-container");
     const map = document.getElementById("question-map");
     const nav = document.querySelector(".nav-controls");
+    document.getElementById("review-controls").style.display = writtenReview ? "block" : "none";
     document.getElementById("timer-row").style.display = writtenStage === "active" ? "flex" : "none";
-    map.style.display = writtenStage === "active" ? "" : "none";
-    nav.style.display = writtenStage === "active" ? "" : "none";
+    map.style.display = (writtenStage === "active" || writtenReview) ? "" : "none";
+    nav.style.display = (writtenStage === "active" || writtenReview) ? "" : "none";
     if (writtenStage === "start") {
         document.getElementById("stats-tracker").innerText = "";
         document.getElementById("progress-fill").style.width = "0%";
         container.innerHTML = `<div class="start-card"><div class="start-count">Written practice</div><p class="start-text">Pilot demonstration questions; not verified past-paper content.</p><p class="start-text">The timer starts when you press Start.</p><button class="nav-btn start-btn" onclick="beginWritten()">Start</button></div>`;
         return;
     }
-    if (writtenStage === "complete") {
+    if (writtenStage === "complete" && !writtenReview) {
         document.getElementById("stats-tracker").innerText = "Written practice complete";
         document.getElementById("progress-fill").style.width = "100%";
-        container.innerHTML = `<div class="start-card"><h2>Written practice complete</h2><p>Time: ${formatTime(elapsedSeconds)}</p><button class="nav-btn" onclick="reviewWritten()">Review questions</button></div>`;
+        container.innerHTML = `<div class="score-board"><h2>Written practice complete</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button><button class="nav-btn score-secondary" onclick="switchMode('mcq')">Switch to MCQ</button></div></div>`;
         return;
     }
     const q = writtenQuestionBank[writtenIndex];
-    writtenVisited[q.id] = true;
-    document.getElementById("stats-tracker").innerText = `Question ${writtenIndex + 1} / ${writtenQuestionBank.length}`;
+    if (!writtenReview) writtenVisited[q.id] = true;
+    document.getElementById("stats-tracker").innerText = `${writtenReview ? "Review · " : ""}Question ${writtenIndex + 1} / ${writtenQuestionBank.length}`;
     document.getElementById("progress-fill").style.width = (writtenIndex / writtenQuestionBank.length * 100) + "%";
     document.getElementById("prev-btn").disabled = writtenIndex === 0;
     map.innerHTML = "";
@@ -61,7 +63,7 @@ function renderWritten() {
         button.className = "map-btn" + (index === writtenIndex ? " active" : "") + (writtenVisited[item.id] ? " written-visited" : "");
         button.textContent = item.number;
         button.setAttribute("aria-label", item.section + " question " + item.number);
-        button.onclick = function () { writtenIndex = index; renderWritten(); };
+        button.onclick = function () { writtenIndex = index; renderWritten(); saveCurrentSession(); };
         map.appendChild(button);
     });
     let html = `<p class="written-pilot">Pilot demonstration · not verified past-paper content</p><p class="written-heading">${writtenEscape(q.section)} · Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</p>`;
@@ -75,11 +77,12 @@ function renderWritten() {
     container.innerHTML = html;
 }
 
-function beginWritten() { writtenStage = "active"; renderWritten(); startTimer(); }
+function beginWritten() { writtenStage = "active"; renderWritten(); startTimer(); saveCurrentSession(); }
 function writtenNext() {
     if (writtenIndex < writtenQuestionBank.length - 1) writtenIndex++;
-    else { writtenStage = "complete"; stopTimer(); }
+    else { writtenStage = "complete"; writtenReview = false; stopTimer(); }
     renderWritten();
+    saveCurrentSession();
 }
-function writtenPrevious() { if (writtenIndex > 0) writtenIndex--; renderWritten(); }
-function reviewWritten() { writtenStage = "active"; writtenIndex = 0; renderWritten(); startTimer(); }
+function writtenPrevious() { if (writtenIndex > 0) writtenIndex--; renderWritten(); saveCurrentSession(); }
+function reviewWritten() { stopTimer(); isPaused = false; document.getElementById("pause-overlay").style.display = "none"; writtenReview = true; writtenIndex = 0; renderWritten(); }
