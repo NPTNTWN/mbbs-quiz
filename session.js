@@ -92,11 +92,27 @@ function bankSignature(bank) {
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
     return (hash >>> 0).toString(16) + ":" + text.length;
 }
+// Written progress depends on question structure, even when model answers change.
+function writtenBankSignature(bank) {
+    const structure = bank.map(q => ({
+        id: q.id, type: q.type, section: q.section, number: q.number,
+        marks: q.marks, question: q.question, caseText: q.caseText,
+        subquestions: q.subquestions?.map(sub => ({
+            id: sub.id, number: sub.number, marks: sub.marks, question: sub.question
+        }))
+    }));
+    return "written-v1:" + bankSignature(structure);
+}
+function matchesSessionBank(mode, bank, signature) {
+    if (mode === "mcq") return signature === bankSignature(bank);
+    // Legacy sessions are safe only if their full-bank signature still matches.
+    return signature === writtenBankSignature(bank) || signature === bankSignature(bank);
+}
 function sessionKey(mode) { return "mbbsquiz:session:" + chosenQuiz.id + ":" + mode; }
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
-        if (!value || value.schema !== SESSION_SCHEMA || value.bank !== bankSignature(bank) ||
+        if (!value || value.schema !== SESSION_SCHEMA || !matchesSessionBank(mode, bank, value.bank) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
             value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
             typeof value.paused !== "boolean") return null;
@@ -129,7 +145,7 @@ function saveCurrentSession() {
             elapsed: elapsedSeconds, times: questionSeconds, paused: isPaused };
     } else {
         if (pendingWritten || writtenStage === "start" || typeof writtenQuestionBank === "undefined") return;
-        data = { schema: SESSION_SCHEMA, bank: bankSignature(writtenQuestionBank), stage: writtenStage,
+        data = { schema: SESSION_SCHEMA, bank: writtenBankSignature(writtenQuestionBank), stage: writtenStage,
             index: writtenIndex, visited: writtenVisited, revealed: writtenRevealed,
             elapsed: elapsedSeconds, paused: isPaused };
     }

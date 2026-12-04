@@ -13,7 +13,7 @@ function writtenEscape(value) {
 function writtenAnswer(key, answer) {
     const visible = !!writtenRevealed[key];
     const content = Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer);
-    const displayAnswer = content.trim() ? content : "Answer pending\nThe model answer has not been added yet.";
+    const displayAnswer = content.trim() ? content : "Answer coming soon\nThe lecture-based model answer has not been added yet.";
     return `<button type="button" class="nav-btn written-reveal" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide answer" : "Reveal answer"}</button>` +
         (visible ? `<div class="explanation written-answer" style="display: block">${writtenEscape(displayAnswer)}</div>` : "");
 }
@@ -35,7 +35,7 @@ function renderWritten() {
     if (writtenStage === "start") {
         document.getElementById("stats-tracker").innerText = "";
         document.getElementById("progress-fill").style.width = "0%";
-        container.innerHTML = `<div class="start-card"><div class="start-count">Written practice</div><p class="start-text">Pilot demonstration questions; not verified past-paper content.</p><p class="start-text">The timer starts when you press Start.</p><button class="nav-btn start-btn" onclick="beginWritten()">Start</button></div>`;
+        container.innerHTML = `<div class="start-card"><div class="start-count">Written practice</div><p class="start-text">The timer starts when you press Start.</p><button class="nav-btn start-btn" onclick="beginWritten()">Start</button></div>`;
         return;
     }
     if (writtenStage === "complete" && !writtenReview) {
@@ -66,7 +66,7 @@ function renderWritten() {
         button.onclick = function () { writtenIndex = index; renderWritten(); saveCurrentSession(); };
         map.appendChild(button);
     });
-    let html = `<p class="written-pilot">Pilot demonstration · not verified past-paper content</p><p class="written-heading">${writtenEscape(q.section)} · Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</p>`;
+    let html = `<p class="written-heading">${writtenEscape(q.section)} · Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</p>`;
     if (q.caseText) html += `<div class="case-box written-text">${writtenEscape(q.caseText)}</div>`;
     html += `<div class="question-text written-text">${writtenEscape(q.question)}</div>`;
     if (q.type === "case") {
