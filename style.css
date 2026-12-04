@@ -195,7 +195,6 @@ body {
     margin: 8px 0 28px;
     padding: 28px 28px 24px;
     background: var(--card, #fff);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #2383e2) 14%, var(--card, #fff)), var(--card, #fff));
     border: 1px solid var(--line, #e9e9e7);
     border-radius: 16px;
 }
@@ -420,7 +419,6 @@ body {
 }
 /* Appearance and Written practice */
 .appearance-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-#appearance-select { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-height: 36px; }
 .written-heading { display: grid; gap: 3px; margin-bottom: 12px; }
 h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22px); }
 .case-box.written-text { line-height: 1.7; }
@@ -436,12 +434,10 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .results-percentage { font-size: 1.2em; }
 @media (max-width: 520px) {
     .map-btn { width: 44px; height: 44px; }
-    #appearance-select { min-height: 44px; }
 }
 
 /* Question search and year availability */
 .appearance-bar { gap: 8px; }
-.search-icon { flex: none; display: grid; place-items: center; min-width: 44px; padding: 6px; }
 .search-dialog { width: min(680px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--card); overflow: auto; }
 .search-dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .search-header, .search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -461,3 +457,19 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .search-options { padding-left: 24px; }
 .year-chip .chip-availability { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .year-chip:not(.is-soon):hover .chip-availability { color: inherit; }
+
+/* Homepage header and compact practice controls */
+.home-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.home-brand strong { display: block; font-size: 20px; line-height: 1.2; }
+.home-brand span { display: block; color: var(--muted); font-size: 12px; }
+.home-header .appearance-bar { margin: 0; flex: none; }
+.appearance-bar .icon-button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.theme-sun, .theme-moon { grid-area: 1 / 1; }
+:root[data-theme="light"] .theme-sun,
+:root[data-theme="dark"] .theme-moon { display: none; }
+.menu-eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.year-chip, .row-progress .year-chip, .row-soon .year-chip { flex: 0 0 86px; min-height: 44px; padding: 5px 4px; text-align: center; border-radius: 8px; line-height: 1.3; }
+.year-chip .chip-year { display: block; font-size: 15px; }
+.year-chip .chip-best { display: block; margin: 3px 0 0; font-size: 11px; }
+.answer-pending { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 6px 0; color: var(--muted); font-size: 13px; }
+.answer-pending::before { content: ""; width: 12px; height: 12px; box-sizing: border-box; flex: none; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 4v4l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }

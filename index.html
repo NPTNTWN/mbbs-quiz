@@ -5,13 +5,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <script src="theme.js?v=12.0.0-rc.4"></script>
+    <link rel="stylesheet" href="style.css?v=12.0.0-rc.4">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
     <div class="container">
-        <div class="appearance-bar"><button type="button" id="open-search" class="nav-btn search-icon" aria-label="Search questions" title="Search questions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg></button><select id="appearance-select" aria-label="Appearance"><option value="system">🖥 System</option><option value="light">☀ Light</option><option value="dark">☾ Dark</option></select></div>
+        <header class="home-header">
+            <div class="home-brand"><strong>Neptewne</strong><span>MBBS Examination Practice</span></div>
+            <div class="appearance-bar"><button type="button" id="open-search" class="nav-btn icon-button" aria-label="Search questions" title="Search questions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg></button><button type="button" id="appearance-toggle" class="nav-btn icon-button" aria-label="Switch appearance">
+                <svg class="theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                <svg class="theme-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/></svg>
+            </button></div>
+        </header>
 
         <div class="home-tabs" role="tablist" aria-label="Homepage sections">
             <button id="mcq-tab" class="home-tab" type="button" role="tab" aria-selected="true" aria-controls="mcq-panel">Past Papers</button>
@@ -20,8 +26,9 @@
 
         <section id="mcq-panel" role="tabpanel" aria-labelledby="mcq-tab">
             <div class="menu-hero">
-                <h1 class="menu-title">9 Semester Exam Practice</h1>
-                <p class="menu-sub">Choose a subject and year to start practising.</p>
+                <p class="menu-eyebrow">YEAR 5 · SEMESTER 9</p>
+                <h1 class="menu-title">Exam Practice</h1>
+                <p class="menu-sub">Choose a subject and examination year.</p>
                 <div class="menu-stats" id="menu-stats"></div>
             </div>
             <div id="menu" class="subject-grid"></div>
@@ -54,8 +61,8 @@
 
     </div>
 
-    <script src="quizzes.js"></script>
-    <script src="search.js" defer></script>
+    <script src="quizzes.js?v=12.0.0-rc.4"></script>
+    <script src="search.js?v=12.0.0-rc.4" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -74,7 +81,7 @@
         document.getElementById("menu-stats").innerHTML =
             `<span class="stat-chip">${subjects.length} subjects</span>` +
             `<span class="stat-chip">${totalCredits.toFixed(1)} credits</span>` +
-            `<span class="stat-chip">${quizList.filter(q => q.status !== "soon").length} past papers</span>`;
+            `<span class="stat-chip">${quizList.filter(q => q.status !== "soon").length} available papers</span>`;
 
         function fmt(sec) {
             const m = Math.floor(sec / 60), s = sec % 60;
@@ -88,14 +95,14 @@
 
         function yearChip(q) {
             if (q.status === "soon") {
-                return `<span class="year-chip is-soon">${q.year}<span class="chip-availability">Coming soon</span></span>`;
+                return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
             }
             const inProgress = q.status === "progress";
             const best = inProgress ? null : getBest(q.id);
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
-            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}">${q.year}<span class="chip-availability">${q.writtenFile ? "MCQ · Written" : "MCQ"}</span>${bestText}</a>`;
+            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> <span class="chip-availability">${q.writtenFile ? "MCQ · Written" : "MCQ"}</span>${bestText}</a>`;
         }
 
         let html = "";
@@ -137,8 +144,8 @@
         document.getElementById("menu").innerHTML = html;
     </script>
 
-    <script src="curriculum-data.js"></script>
-    <script src="curriculum.js"></script>
+    <script src="curriculum-data.js?v=12.0.0-rc.4"></script>
+    <script src="curriculum.js?v=12.0.0-rc.4"></script>
     <script>
         initCurriculum();
     </script>

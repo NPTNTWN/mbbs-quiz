@@ -29,7 +29,7 @@
             try {
                 const scope = frame.contentDocument;
                 const script = scope.createElement("script");
-                script.src = new URL(path, document.baseURI).href;
+                script.src = releaseAsset(path);
                 script.onerror = () => finish(new Error(path));
                 script.onload = () => {
                     const bridge = scope.createElement("script");
@@ -113,8 +113,7 @@
         const panel = append(details, "div", null, "written-answer");
         if (!text.trim()) {
             panel.classList.add("answer-pending");
-            append(panel, "strong", "Model answer pending");
-            append(panel, "p", "A lecture-based answer will be added here.");
+            panel.textContent = "Model answer pending";
         } else {
             panel.classList.add("answer-model");
             if (formatted) panel.innerHTML = safeMarkup(text);

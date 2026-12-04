@@ -35,7 +35,7 @@ function writtenAnswer(key, answer) {
     const visible = !!writtenRevealed[key];
     const content = Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer);
     const panel = !content.trim()
-        ? '<div class="written-answer answer-pending"><strong>Model answer pending</strong><p>A lecture-based answer will be added here.</p></div>'
+        ? '<div class="written-answer answer-pending">Model answer pending</div>'
         : '<div class="written-answer answer-model"><strong class="answer-label">MODEL ANSWER</strong>' + writtenAnswerMarkup(content) + "</div>";
     return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? panel : "");
 }

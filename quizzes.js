@@ -11,7 +11,13 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.0.0-rc.3" };
+const appInfo = { author: "Tawan22", version: "12.0.0-rc.4" };
+// Keep the static asset query in both HTML pages aligned with the release version.
+function releaseAsset(path) {
+  const url = new URL(path, document.baseURI);
+  url.searchParams.set("v", appInfo.version);
+  return url.href;
+}
 function footerText() {
   return "Made by " + appInfo.author + " · Version " + appInfo.version;
 }
