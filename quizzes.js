@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.0.0-dev.7" };
+const appInfo = { author: "Tawan22", version: "12.0.0-rc.3" };
 function footerText() {
   return "Made by " + appInfo.author + " · Version " + appInfo.version;
 }

@@ -149,8 +149,8 @@ function showFinalScore(container, restored = false) {
     if (!restored && unanswered === 0) saveBestResult();
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
-    document.getElementById("progress-fill").style.width = "100%";
-    document.getElementById("stats-tracker").innerText = unanswered ? "Partial practice finished" : "Quiz Complete";
+    document.getElementById("progress-fill").style.width = (answered / activeQuestions.length * 100) + "%";
+    document.getElementById("stats-tracker").innerText = "";
     document.getElementById("question-map").style.display = "none";
     document.querySelector(".nav-controls").style.display = "none";
     document.getElementById("review-controls").style.display = "none";
@@ -164,8 +164,9 @@ function showFinalScore(container, restored = false) {
 
     container.innerHTML = `
         <div class="score-board">
-            <h2 style="font-size: 2em; margin-bottom: 10px;">Final Score: ${score} / ${activeQuestions.length}</h2>
-            <p style="font-size: 1.2em; color: #64748b;">You scored ${percentage}%</p>
+            <h2>Practice finished</h2>
+            <p class="results-score">Final score: ${score} / ${activeQuestions.length}</p>
+            <p class="results-percentage">You scored ${percentage}%</p>
             <p>${answered} answered · ${unanswered} unanswered</p>
             <div class="time-summary">
                 <div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div>

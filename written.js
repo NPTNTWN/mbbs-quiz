@@ -10,17 +10,40 @@ function writtenEscape(value) {
     });
 }
 
+function writtenSectionLabel(section) {
+    if (/definition|noun explanation/i.test(section)) return "Definitions";
+    if (/brief|简答/i.test(section)) return "Short Answers";
+    if (/论述|essay|long.answer/i.test(section)) return "Long Answers";
+    if (/case analysis|病案分析/i.test(section)) return "Cases";
+    return section;
+}
+
+function writtenAnswerMarkup(text) {
+    return text.trim().split(/\n\s*\n/).map(block => {
+        const lines = block.split(/\r?\n/);
+        if (lines.every(line => /^\s*[-*]\s+\S/.test(line))) {
+            return "<ul>" + lines.map(line => "<li>" + writtenEscape(line.replace(/^\s*[-*]\s+/, "")) + "</li>").join("") + "</ul>";
+        }
+        if (/^#{1,6}\s+\S/.test(lines[0])) {
+            const title = "<h4>" + writtenEscape(lines.shift().replace(/^#{1,6}\s+/, "")) + "</h4>";
+            return title + (lines.length ? "<p>" + writtenEscape(lines.join("\n")) + "</p>" : "");
+        }
+        return "<p>" + writtenEscape(block) + "</p>";
+    }).join("");
+}
 function writtenAnswer(key, answer) {
     const visible = !!writtenRevealed[key];
     const content = Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer);
-    const displayAnswer = content.trim() ? content : "Answer coming soon\nThe lecture-based model answer has not been added yet.";
-    return `<button type="button" class="nav-btn written-reveal" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide answer" : "Reveal answer"}</button>` +
-        (visible ? `<div class="explanation written-answer" style="display: block">${writtenEscape(displayAnswer)}</div>` : "");
+    const panel = !content.trim()
+        ? '<div class="written-answer answer-pending"><strong>Model answer pending</strong><p>A lecture-based answer will be added here.</p></div>'
+        : '<div class="written-answer answer-model"><strong class="answer-label">MODEL ANSWER</strong>' + writtenAnswerMarkup(content) + "</div>";
+    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? panel : "");
 }
 
 function toggleWrittenAnswer(key) {
     writtenRevealed[key] = !writtenRevealed[key];
     renderWritten();
+    document.querySelector('[data-answer-key="' + key + '"]')?.focus({ preventScroll: true });
     saveCurrentSession();
 }
 
@@ -39,9 +62,9 @@ function renderWritten() {
         return;
     }
     if (writtenStage === "complete" && !writtenReview) {
-        document.getElementById("stats-tracker").innerText = "Written practice complete";
-        document.getElementById("progress-fill").style.width = "100%";
-        container.innerHTML = `<div class="score-board"><h2>Written practice complete</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button><button class="nav-btn score-secondary" onclick="switchMode('mcq')">Switch to MCQ</button></div></div>`;
+        document.getElementById("stats-tracker").innerText = "";
+        document.getElementById("progress-fill").style.width = (Object.keys(writtenVisited).length / writtenQuestionBank.length * 100) + "%";
+        container.innerHTML = `<div class="score-board"><h2>Practice finished</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button><button class="nav-btn score-secondary" onclick="switchMode('mcq')">Switch to MCQ</button></div></div>`;
         return;
     }
     updatePracticeNextButton();
@@ -56,7 +79,7 @@ function renderWritten() {
         if (item.section !== lastSection) {
             const label = document.createElement("span");
             label.className = "written-group";
-            label.textContent = item.section;
+            label.textContent = writtenSectionLabel(item.section);
             map.appendChild(label);
             lastSection = item.section;
         }
@@ -67,9 +90,12 @@ function renderWritten() {
         button.onclick = function () { writtenIndex = index; renderWritten(); saveCurrentSession(); };
         map.appendChild(button);
     });
-    let html = `<p class="written-heading">${writtenEscape(q.section)} · Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</p>`;
-    if (q.caseText) html += `<div class="case-box written-text">${writtenEscape(q.caseText)}</div>`;
-    html += `<div class="question-text written-text">${writtenEscape(q.question)}</div>`;
+    let html = `<div class="written-heading"><span>${writtenEscape(q.section)}</span><span>Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</span></div>`;
+    html += `<h3 class="question-text written-text">${writtenEscape(q.question)}</h3>`;
+    if (q.caseText) {
+        const paragraphs = q.caseText.replace(/ +(?=(?:Physical examination|Labs tests|Laboratory examinations|Auxiliary examinations|Supplementary inspection):)/gi, "\n\n");
+        html += `<div class="case-box written-text">${writtenEscape(paragraphs)}</div>`;
+    }
     if (q.type === "case") {
         q.subquestions.forEach(function (sub, index) {
             html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer)}</div>`;
