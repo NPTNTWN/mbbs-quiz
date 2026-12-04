@@ -218,6 +218,7 @@ function showFinalScore(container) {
                 <div class="start-card">
                     <div class="start-count">${activeQuestions.length} questions</div>
                     <p class="start-text">The timer starts when you press Start. It pauses automatically if you leave this tab.</p>
+                    <p class="start-text">Some answers are AI-assisted. double-check answers.</p>
                     <button class="nav-btn start-btn" onclick="beginQuiz()">Start</button>
                 </div>`;
         }

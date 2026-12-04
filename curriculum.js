@@ -41,15 +41,15 @@ function getCurriculumViewModel(courses, year, semester) {
 
 const COURSE_ICONS = [
   [/introduction to china/, '🏯'], [/speaking/, '🗣️'], [/listening/, '🎧'],
-  [/reading|writing/, '✍️'], [/hsk/, '📝'], [/traditional chinese/, '🌿'],
+  [/reading|writing/, '✍️'], [/hsk/, '📝'], [/traditional chinese/, '☯️'],
   [/medical chinese/, '📖'], [/english/, '🔤'], [/anatomy/, '🦴'],
   [/biochem/, '⚗️'], [/chemistry/, '🧪'], [/cell biology|histology/, '🔬'],
   [/computer/, '💻'], [/molecular/, '🧬'], [/immunology/, '🛡️'],
   [/microbiology|infectious/, '🦠'], [/parasitology/, '🐛'],
-  [/pathophysiology/, '🌡️'], [/physiology/, '💓'], [/pathology/, '🧫'],
+  [/pathophysiology/, '🌡️'], [/physiology/, '🫀'], [/pathology/, '🧫'],
   [/pharmacology/, '💊'], [/preventive/, '💉'], [/epidemiology/, '📈'],
   [/biostatistics/, '📊'], [/diagnostics/, '🔍'], [/surgery/, '🏥'],
-  [/radiology/, '📷'], [/internal medicine/, '🩺'], [/obstetrics/, '👶'],
+  [/radiology/, '🩻'], [/internal medicine/, '🩺'], [/obstetrics/, '👶'],
   [/forensic/, '🔎'], [/pediatrics/, '🧒'], [/neurology/, '🧠'],
   [/emergency/, '🚑'], [/dermatology/, '🧴'], [/otorhinolaryngology/, '👂'],
   [/ophthalmology/, '👁️'], [/stomatology/, '🦷'], [/psychiatry/, '💭'],

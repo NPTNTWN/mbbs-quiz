@@ -360,7 +360,17 @@ body {
 /* Start screen */
 .start-card { padding: 32px 28px; text-align: center; background: var(--card, #fff); border: 1px solid var(--line, #e9e9e7); border-radius: 14px; }
 .start-count { font-size: 28px; font-weight: 700; }
-.start-text { margin: 10px 0 22px; color: var(--muted, #787774); }
+.start-text { margin: 2px 0 2px; color: var(--muted, #787774); }
+
+/* From “30 questions” to the timer text */
+.start-count + .start-text {
+    margin-top: 12px;
+}
+
+/* From the AI notice to the Start button */
+.start-text:has(+ .start-btn) {
+    margin-bottom: 20px;
+}
 .start-btn { display: block; margin: 0 auto; min-width: 180px; background: var(--accent, #2383e2); border-color: var(--accent, #2383e2); color: #fff; }
 .start-btn:hover { background: var(--accent, #2383e2); filter: brightness(1.08); }
 
