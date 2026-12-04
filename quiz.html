@@ -19,6 +19,11 @@
             <span id="stats-tracker" class="stats-text">Question 0/0 | Score: 0</span>
         </div>
 
+        <div id="practice-modes" class="practice-modes" style="display:none" aria-label="Practice mode">
+            <button type="button" class="mode-btn active" id="mode-mcq" onclick="switchMode('mcq')" aria-pressed="true">MCQ</button>
+            <button type="button" class="mode-btn" id="mode-written" onclick="switchMode('written')" aria-pressed="false">Written</button>
+        </div>
+
         <!-- NEW: amber notice for papers that are not finished -->
         <div class="progress-notice" id="progress-notice" style="display:none"></div>
 
@@ -55,6 +60,8 @@
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
     <script src="quizzes.js"></script>
     <script src="app.js"></script>
+    <script src="written.js"></script>
+    <script src="session.js"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -91,6 +98,7 @@
             dataScript.onload = function () {
                 showProgressNotice();   // show the notice if needed
                 startQuiz();            // then start the quiz
+                if (chosenQuiz.writtenFile) loadWrittenBank(chosenQuiz.writtenFile);
             };
             dataScript.onerror = () => {
                 document.getElementById("quiz-container").innerText = "Could not load " + chosenQuiz.file;

@@ -110,6 +110,7 @@ html += `<div class="question-text">${q.question}</div>`;
         }
 
         function nextQuestion() {
+            if (practiceMode === "written") { writtenNext(); return; }
             if (currentQuestionIndex < activeQuestions.length) {
                 currentQuestionIndex++;
                 loadQuestion();
@@ -117,6 +118,7 @@ html += `<div class="question-text">${q.question}</div>`;
         }
 
         function prevQuestion() {
+            if (practiceMode === "written") { writtenPrevious(); return; }
             if (currentQuestionIndex > 0) {
                 currentQuestionIndex--;
                 loadQuestion();
@@ -129,6 +131,7 @@ html += `<div class="question-text">${q.question}</div>`;
         }
 
 function showFinalScore(container) {
+    mcqStage = "complete";
     saveBestResult();      // <-- NEW LINE (saves your best score and time in this browser)
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
@@ -178,7 +181,7 @@ function showFinalScore(container) {
             if (timerId !== null) return;
             timerId = setInterval(() => {
                 elapsedSeconds++;
-                questionSeconds[currentQuestionIndex] = (questionSeconds[currentQuestionIndex] || 0) + 1;
+                if (practiceMode === "mcq") questionSeconds[currentQuestionIndex] = (questionSeconds[currentQuestionIndex] || 0) + 1;
                 document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
             }, 1000);
         }
@@ -224,10 +227,12 @@ function showFinalScore(container) {
         }
 
         function beginQuiz() {
+            mcqStage = "active";
             document.getElementById("question-map").style.display = "";
             document.querySelector(".nav-controls").style.display = "";
             document.getElementById("timer-row").style.display = "flex";
             questionSeconds = activeQuestions.map(() => 0);
+            document.getElementById("timer-display").innerText = "⏱ " + formatTime(elapsedSeconds);
             loadQuestion();
             startTimer();
         }

@@ -381,3 +381,14 @@ body {
 
 :root { --warn-bg: #fdecc8; --warn-tx: #7a4b00; --warn-bd: #f3d38a; }
 @media (prefers-color-scheme: dark) { :root { --warn-bg: #3d3010; --warn-tx: #f5d58a; --warn-bd: #6b5518; } }
+
+/* Written Practice */
+.practice-modes { display: flex; gap: 6px; margin: 14px 0; }
+.mode-btn { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; background: var(--card); color: var(--text); cursor: pointer; }
+.mode-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.written-group { flex-basis: 100%; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 5px; }
+.written-visited:not(.active) { border-color: var(--accent); }
+.written-pilot, .written-heading { color: var(--muted); font-size: 14px; }
+.written-text, .written-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.written-subquestion { margin: 18px 0; }
+.written-reveal { margin: 4px 0 10px; }

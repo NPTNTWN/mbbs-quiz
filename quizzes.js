@@ -11,14 +11,14 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "11.9" };
+const appInfo = { author: "Tawan22", version: "12.0.0-dev.2" };
 function footerText() {
   return "Made by " + appInfo.author + " · Version " + appInfo.version;
 }
 
 // This is the only place you will edit when you add a new quiz
 const quizList = [
-  { subject: "Internal Medicine II", year: 2016, title: "Int Med II 2016", id: "intmed2016", file: "year-5/intmedmcq2016.js" },
+  { subject: "Internal Medicine II", year: 2016, title: "Int Med II 2016", id: "intmed2016", file: "year-5/intmedmcq2016.js", writtenFile: "year-5/intmedwritten2016.js" },
   { subject: "Internal Medicine II", year: 2017, title: "Int Med II 2017", id: "intmed2017", file: "year-5/intmedmcq2017.js" },
   { subject: "Internal Medicine II", year: 2018, title: "Int Med II 2018", id: "intmed2018", file: "year-5/intmedmcq2018.js" },
   { subject: "Internal Medicine II", year: 2020, title: "Int Med II 2020", id: "intmed2020", file: "year-5/intmedmcq2020.js", status: "soon", total: 30 },
