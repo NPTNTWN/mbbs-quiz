@@ -8,3 +8,5 @@
 - Label native controls, expose reveal state with aria-expanded and preserve keyboard focus after toggling.
 
 When bumping appInfo.version, update the matching ?v= values on local CSS and script tags in index.html and quiz.html. The registry applies the version to dynamically loaded question banks.
+
+Owner testing must follow a natural, sequential navigation route. Group checks by screen, minimize unnecessary page switching, and test only affected components for minor updates. Avoid repeating previously accepted tests unless regression is suspected.

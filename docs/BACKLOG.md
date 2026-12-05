@@ -9,3 +9,6 @@
 - [ ] Correct duplicate GoatCounter loaders.
 - [ ] Improve UI/UX and paper availability indicators.
 - [ ] Evaluate subject and year search filters and search-term highlighting after feedback on keyword search.
+- [ ] Consider live keyword search while typing.
+- [ ] Consider autocomplete suggestions.
+- [ ] Refine spacing between the pending-answer message and its reveal button.

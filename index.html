@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.0.0-rc.4"></script>
-    <link rel="stylesheet" href="style.css?v=12.0.0-rc.4">
+    <script src="theme.js?v=12.0.0-rc.5"></script>
+    <link rel="stylesheet" href="style.css?v=12.0.0-rc.5">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -61,8 +61,8 @@
 
     </div>
 
-    <script src="quizzes.js?v=12.0.0-rc.4"></script>
-    <script src="search.js?v=12.0.0-rc.4" defer></script>
+    <script src="quizzes.js?v=12.0.0-rc.5"></script>
+    <script src="search.js?v=12.0.0-rc.5" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -93,7 +93,7 @@
             catch (e) { return null; }
         }
 
-        function yearChip(q) {
+        function yearChip(q, sharedModes) {
             if (q.status === "soon") {
                 return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
             }
@@ -102,7 +102,7 @@
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
-            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> <span class="chip-availability">${q.writtenFile ? "MCQ · Written" : "MCQ"}</span>${bestText}</a>`;
+            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${q.writtenFile ? "MCQ · Written" : "MCQ"}</span>`}${bestText}</a>`;
         }
 
         let html = "";
@@ -120,10 +120,11 @@
                 { list: progress, label: "In progress", cls: "row-progress" },
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
-            let yearsHtml = "";
+            const sharedModes = count > 0 && ready.concat(progress).every(q => q.writtenFile);
+            let yearsHtml = sharedModes ? '<p class="paper-modes">MCQ · Written</p>' : "";
             rows.forEach(r => {
                 if (!r.list.length) return;
-                yearsHtml += `<div class="year-row ${r.cls}">${r.label ? `<span class="row-label">${r.label}</span>` : ""}${r.list.map(yearChip).join("")}</div>`;
+                yearsHtml += `<div class="year-row ${r.cls}">${r.label ? `<span class="row-label">${r.label}</span>` : ""}${r.list.map(q => yearChip(q, sharedModes)).join("")}</div>`;
             });
             if (!yearsHtml) yearsHtml = `<div class="year-row"><span class="coming-soon">Coming soon</span></div>`;
 
@@ -144,8 +145,8 @@
         document.getElementById("menu").innerHTML = html;
     </script>
 
-    <script src="curriculum-data.js?v=12.0.0-rc.4"></script>
-    <script src="curriculum.js?v=12.0.0-rc.4"></script>
+    <script src="curriculum-data.js?v=12.0.0-rc.5"></script>
+    <script src="curriculum.js?v=12.0.0-rc.5"></script>
     <script>
         initCurriculum();
     </script>
