@@ -475,3 +475,9 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .year-chip .chip-best { display: block; margin: 3px 0 0; font-size: 11px; }
 .answer-pending { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 6px 0; color: var(--muted); font-size: 13px; }
 .answer-pending::before { content: ""; width: 12px; height: 12px; box-sizing: border-box; flex: none; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 4v4l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+.written-figure { margin: 0 0 16px; text-align: center; }
+.written-figure .q-image { height: auto; max-height: none; margin: 0 auto 4px; }
+.written-figure figcaption { color: var(--muted); font-size: 13px; }
+.written-reveal:has(+ .answer-pending) { margin-right: 8px; }
+.search-answer .answer-pending { margin-top: 10px; }

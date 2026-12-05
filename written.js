@@ -64,7 +64,7 @@ function renderWritten() {
     if (writtenStage === "complete" && !writtenReview) {
         document.getElementById("stats-tracker").innerText = "";
         document.getElementById("progress-fill").style.width = (Object.keys(writtenVisited).length / writtenQuestionBank.length * 100) + "%";
-        container.innerHTML = `<div class="score-board"><h2>Practice finished</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button><button class="nav-btn score-secondary" onclick="switchMode('mcq')">Switch to MCQ</button></div></div>`;
+        container.innerHTML = `<div class="score-board"><h2>Practice finished</h2><div class="time-summary"><div><span>Questions viewed</span><b>${Object.keys(writtenVisited).length} / ${writtenQuestionBank.length}</b></div><div><span>Total time</span><b>${formatTime(elapsedSeconds)}</b></div></div><div class="score-actions"><button class="nav-btn score-primary" onclick="reviewWritten()">Review Questions</button><button class="nav-btn score-secondary" onclick="restartMode()">Restart</button>${chosenQuiz.file ? "<button class=\"nav-btn score-secondary\" onclick=\"switchMode('mcq')\">Switch to MCQ</button>" : ""}</div></div>`;
         return;
     }
     updatePracticeNextButton();
@@ -96,7 +96,8 @@ function renderWritten() {
         const paragraphs = q.caseText.replace(/ +(?=(?:Physical examination|Labs tests|Laboratory examinations|Auxiliary examinations|Supplementary inspection):)/gi, "\n\n");
         html += `<div class="case-box written-text">${writtenEscape(paragraphs)}</div>`;
     }
-    if (q.type === "case") {
+    html += writtenFigureMarkup(q);
+    if (q.type === "case" && q.subquestions?.length) {
         q.subquestions.forEach(function (sub, index) {
             html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer)}</div>`;
         });

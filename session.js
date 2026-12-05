@@ -9,12 +9,14 @@ function loadWrittenBank(path) {
     script.src = path;
     script.onload = function () {
         if (typeof writtenQuestionBank !== "undefined" && writtenQuestionBank.length) {
-            document.getElementById("practice-modes").style.display = "flex";
+            if (chosenQuiz.file) document.getElementById("practice-modes").style.display = "flex";
+            else practiceMode = "written";
             initializeSavedWritten();
             if (practiceMode === "mcq" && mcqStage === "complete" && !mcqReview) showFinalScore(document.getElementById("quiz-container"), true);
         }
     };
     script.onerror = function () {
+        if (!chosenQuiz.file) document.getElementById("quiz-container").textContent = "Could not load Written practice.";
         // The existing MCQ remains usable if the optional bank cannot load.
         console.warn("Could not load Written practice: " + path);
     };
@@ -22,7 +24,7 @@ function loadWrittenBank(path) {
 }
 
 function switchMode(mode) {
-    if (mode === practiceMode) return;
+    if (mode === practiceMode || (mode === "mcq" && !chosenQuiz.file)) return;
     saveCurrentSession();
     stopTimer();
     if (practiceMode === "mcq") {
@@ -106,7 +108,10 @@ function writtenBankSignature(bank) {
 function matchesSessionBank(mode, bank, signature) {
     if (mode === "mcq") return signature === bankSignature(bank);
     // Legacy sessions are safe only if their full-bank signature still matches.
-    return signature === writtenBankSignature(bank) || signature === bankSignature(bank);
+    if (signature === writtenBankSignature(bank) || signature === bankSignature(bank)) return true;
+    // Older Written saves can still match the bank before figures were attached.
+    return bank.some(q => q.images || q.imageLabels) &&
+        signature === bankSignature(bank.map(({ images, imageLabels, ...question }) => question));
 }
 function sessionKey(mode) { return "mbbsquiz:session:" + chosenQuiz.id + ":" + mode; }
 function readSession(mode, bank) {
@@ -128,7 +133,7 @@ function readSession(mode, bank) {
             const ids = bank.map(q => q.id);
             if (!Object.keys(value.visited).every(id => ids.includes(id) && value.visited[id] === true)) return null;
             const keys = [];
-            bank.forEach((q, i) => { if (q.type === "case") q.subquestions.forEach((sub, j) => keys.push("sub-" + i + "-" + j)); else keys.push("question-" + i); });
+            bank.forEach((q, i) => { if (q.type === "case" && q.subquestions?.length) q.subquestions.forEach((sub, j) => keys.push("sub-" + i + "-" + j)); else keys.push("question-" + i); });
             if (!Object.keys(value.revealed).every(key => keys.includes(key) && typeof value.revealed[key] === "boolean")) return null;
         }
         if (value.stage === "active" && value.index >= bank.length) return null;
@@ -161,7 +166,10 @@ function initializeSavedMCQ() {
 }
 function initializeSavedWritten() {
     pendingWritten = readSession("written", writtenQuestionBank);
-    if (savedLastMode === "written") switchMode("written");
+    if (!chosenQuiz.file) {
+        if (pendingWritten) continueSaved();
+        else renderWritten();
+    } else if (savedLastMode === "written") switchMode("written");
 }
 function continueSaved() {
     if (practiceMode === "mcq") {

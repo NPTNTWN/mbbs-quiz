@@ -141,7 +141,8 @@
         if (question.caseText) {
             append(preview, "div", null, "case-box").innerHTML = safeMarkup(question.caseText);
         }
-        (question.images || []).forEach(path => {
+        if (mode === "written") preview.insertAdjacentHTML("beforeend", writtenFigureMarkup(question));
+        else (question.images || []).forEach(path => {
             // Allow local image assets only. Ignore URLs and traversal segments.
             if (!/^images\/(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(path)) return;
             const image = append(preview, "img", null, "q-image");

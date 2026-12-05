@@ -12,5 +12,6 @@
 | 12.0.0-rc.3 | Published the search and read-only preview, with paper availability labels. | `ca153e1` |
 | 12.0.0-rc.4 | Added per-release asset URLs, a one-tap appearance toggle, and compact homepage and pending-answer controls. | Uncommitted candidate |
 | 12.0.0-rc.5 | Grouped shared paper modes and documented sequential owner testing. | Uncommitted candidate |
+| 12.0.0-rc.6 | Prepared Forensic banks, enabled verified Written-only papers, and integrated Written case images. | Uncommitted candidate |
 
 The owner reported all four dev.7 browser acceptance checks passed.

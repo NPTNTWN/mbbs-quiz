@@ -11,4 +11,8 @@
 - [ ] Evaluate subject and year search filters and search-term highlighting after feedback on keyword search.
 - [ ] Consider live keyword search while typing.
 - [ ] Consider autocomplete suggestions.
-- [ ] Refine spacing between the pending-answer message and its reveal button.
+- [x] Refine spacing between the pending-answer message and its reveal button (Batch G.3).
+- [ ] Follow the [image register](IMAGE_REGISTER.md) for the Surgery II and Forensic figure verification and remaining owner review.
+- [x] Prepare the five Forensic Written papers and two MCQ transcriptions in one import (Batch G.2).
+- [ ] Confirm 2015 Q22 and Q27 option labels and obtain or verify both MCQ keys.
+- [x] Add Written-only and Written image support for the verified Forensic papers (Batch G.3).

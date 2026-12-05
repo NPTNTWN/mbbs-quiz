@@ -22,3 +22,5 @@ Update only `appInfo.version` for version bumps. Run `node --check` on affected 
 ## Question search
 
 The homepage opens a native dialog managed by search.js. On the first search, it loads ready papers from quizList into temporary iframes so each bank keeps its own script scope. The in-memory index includes question text, clinical stems and separately listed Written subquestions. Preview uses bank data directly and does not enter practice or use browser storage. Maintain the existing bank constants and relative image paths when adding papers.
+
+A Written-only registry entry has a `writtenFile` and omits `file`. Set `status: "soon"` for unavailable papers. Written cases may include `images: ["images/example.png"]` and optional parallel `imageLabels: ["Figure 1"]` arrays. Keep them in source order. Practice and search share the renderer, and image metadata is excluded from the structural session fingerprint. See the [image register](IMAGE_REGISTER.md) for source associations.
