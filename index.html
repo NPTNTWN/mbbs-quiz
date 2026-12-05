@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.0.0-rc.6"></script>
-    <link rel="stylesheet" href="style.css?v=12.0.0-rc.6">
+    <script src="theme.js?v=12.0.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.0.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -61,8 +61,8 @@
 
     </div>
 
-    <script src="quizzes.js?v=12.0.0-rc.6"></script>
-    <script src="search.js?v=12.0.0-rc.6" defer></script>
+    <script src="quizzes.js?v=12.0.0"></script>
+    <script src="search.js?v=12.0.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -98,7 +98,7 @@
                 return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
             }
             const inProgress = q.status === "progress";
-            const best = inProgress ? null : getBest(q.id);
+            const best = inProgress || q.provisionalAnswers ? null : getBest(q.id);
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
@@ -120,13 +120,28 @@
                 { list: progress, label: "In progress", cls: "row-progress" },
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
-            const modes = new Set(ready.concat(progress).map(paperModes));
-            const sharedModes = modes.size === 1 && !modes.has("MCQ") ? [...modes][0] : "";
-            let yearsHtml = sharedModes ? '<p class="paper-modes">' + sharedModes + "</p>" : "";
-            rows.forEach(r => {
-                if (!r.list.length) return;
-                yearsHtml += `<div class="year-row ${r.cls}">${r.label ? `<span class="row-label">${r.label}</span>` : ""}${r.list.map(q => yearChip(q, sharedModes)).join("")}</div>`;
-            });
+            const modes = new Set(all.filter(q => !q.status || q.status === "progress").map(paperModes));
+            const modeLabel = mode => '<p class="paper-modes">' + mode + '</p>';
+            function renderYearRow(row, list, sharedModes) {
+                if (!list.length) return "";
+                const label = row.label ? '<span class="row-label">' + row.label + '</span>' : "";
+                return '<div class="year-row ' + row.cls + '">' + label +
+                    list.map(q => yearChip(q, sharedModes)).join("") + '</div>';
+            }
+            let yearsHtml = "";
+            if (modes.size > 1) {
+                for (const mode of modes) {
+                    yearsHtml += '<div class="paper-mode-group">' + modeLabel(mode) +
+                        rows.slice(0, 2).map(row =>
+                            renderYearRow(row, row.list.filter(q => paperModes(q) === mode), true)
+                        ).join("") + '</div>';
+                }
+                yearsHtml += renderYearRow(rows[2], soon, false);
+            } else {
+                const sharedModes = modes.size === 1 && !modes.has("MCQ") ? [...modes][0] : "";
+                yearsHtml = (sharedModes ? modeLabel(sharedModes) : "") +
+                    rows.map(row => renderYearRow(row, row.list, sharedModes)).join("");
+            }
             if (!yearsHtml) yearsHtml = `<div class="year-row"><span class="coming-soon">Coming soon</span></div>`;
 
             html += `
@@ -146,8 +161,8 @@
         document.getElementById("menu").innerHTML = html;
     </script>
 
-    <script src="curriculum-data.js?v=12.0.0-rc.6"></script>
-    <script src="curriculum.js?v=12.0.0-rc.6"></script>
+    <script src="curriculum-data.js?v=12.0.0"></script>
+    <script src="curriculum.js?v=12.0.0"></script>
     <script>
         initCurriculum();
     </script>

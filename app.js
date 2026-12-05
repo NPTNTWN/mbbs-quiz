@@ -85,7 +85,9 @@ html += `<div class="question-text">${q.question}</div>`;
             });
             
             let displayStyle = (q.userAnswer !== null) ? "block" : "none";
-            html += `<div id="explanation-box" class="explanation" style="display: ${displayStyle}"><strong>Rationale:</strong> ${q.explanation}</div>`;
+            const caption = chosenQuiz.provisionalAnswers ? "Suggested answer" : "Rationale:";
+            const reviewNotice = q.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";
+            html += `<div id="explanation-box" class="explanation" style="display: ${displayStyle}"><strong>${caption}</strong> ${q.explanation}${reviewNotice}</div>`;
             
             container.innerHTML = html;
         }
@@ -165,7 +167,7 @@ function showFinalScore(container, restored = false) {
     container.innerHTML = `
         <div class="score-board">
             <h2>Practice finished</h2>
-            <p class="results-score">Final score: ${score} / ${activeQuestions.length}</p>
+            <p class="results-score">${chosenQuiz.provisionalAnswers ? "Provisional practice score" : "Final score"}: ${score} / ${activeQuestions.length}</p>
             <p class="results-percentage">You scored ${percentage}%</p>
             <p>${answered} answered · ${unanswered} unanswered</p>
             <div class="time-summary">
@@ -249,7 +251,7 @@ function showFinalScore(container, restored = false) {
                 <div class="start-card">
                     <div class="start-count">${activeQuestions.length} questions</div>
                     <p class="start-text">The timer starts when you press Start. It pauses automatically if you leave this tab.</p>
-                    <p class="start-text">Some answers are AI-assisted. double-check answers.</p>
+                    <p class="start-text">${chosenQuiz.provisionalAnswers ? "AI-assisted answers for study reference." : "Some answers are AI-assisted. double-check answers."}</p>
                     <button class="nav-btn start-btn" onclick="beginQuiz()">Start</button>
                 </div>`;
         }
@@ -270,8 +272,8 @@ function showFinalScore(container, restored = false) {
 // ============ BEST RESULT (saved in this browser only) ============
 function saveBestResult() {
     try {
-        // Don't save for papers that are still in progress (their question count will change)
-        if (typeof chosenQuiz === "undefined" || chosenQuiz.status === "progress") return;
+        // Skip provisional keys and papers whose question count may change.
+        if (typeof chosenQuiz === "undefined" || chosenQuiz.status === "progress" || chosenQuiz.provisionalAnswers) return;
         const time = (typeof elapsedSeconds !== "undefined") ? elapsedSeconds : null;
         const key = "mbbsquiz:" + chosenQuiz.id;
         const old = JSON.parse(localStorage.getItem(key));

@@ -1,6 +1,6 @@
 # Examination image register
 
-Baseline: 12.0.0-rc.6. The external **Exam Sources** folder is read-only. Page numbers below are 1-based PDF pages and match the printed page numbers for every listed figure. All repository paths are relative to the project root.
+Baseline: 12.0.0-rc.7. The external **Exam Sources** folder is read-only. Page numbers below are 1-based PDF pages and match the printed page numbers for every listed figure. All repository paths are relative to the project root.
 
 ## Audit totals
 
@@ -59,7 +59,7 @@ Source for all entries: `SURGERY II FINAL COMBINED.pdf`.
 | Surgery II 2015 MCQs 38–40 | Unregistered | `SURGERY II FINAL COMBINED.pdf`, p. 4 | Fig. 1, shared two-panel lumbar radiograph | Existing `images/surgmcq2015_case38-40.png` | Visually matched. [ ] Keep available for a future approved 2015 import; link to all three questions then. |
 | Surgery II 2020 | Unregistered | `SURGERY II FINAL COMBINED.pdf`, pp. 33–38 | No question figure identified | — | Text/image-object scan only. No attachment proposed. |
 
-Forensic 2015 and 2016 are Coming Soon. Written-only 2017, 2018 and 2021 are available in RC.6. The 2015, 2016 and 2018 Forensic papers have no question figure identified by the text/image-object scan. No explicit figure-dependent question with a confirmed absent source figure was found. A separate source for the unlinked ECG reference file remains unverified.
+Forensic 2015 and 2016 are available for provisional combined practice. Written-only 2017, 2018 and 2021 are available in RC.6. The 2015, 2016 and 2018 Forensic papers have no question figure identified by the text/image-object scan. No explicit figure-dependent question with a confirmed absent source figure was found. A separate source for the unlinked ECG reference file remains unverified.
 
 ## Forensic examination inventory
 
@@ -67,19 +67,19 @@ Source: `FORENSIC FINAL COMBINED.pdf` (18 pages).
 
 | Year | PDF pages | MCQs | Definitions | Short answers | Essays | Case analysis | Readiness / ambiguities |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| 2015 | 1–5 | 30 | 5 | 10 under “III Questions” | No separate section | 1 open case-analysis prompt; no supplied stem | Q1–30 present, four option texts per question. Q22 option C lacks normal punctuation; Q27 prints C twice and omits the D label. No reliable answer key supplied. Coming Soon. |
-| 2016 | 6–11 | 30 | 5 | 10 under “III Questions” | No separate section | 1 case with a combined, unnumbered prompt | Q1–30 and A–D option texts present. No reliable answer key supplied. Banks prepared; Coming Soon pending keys and owner review. |
+| 2015 | 1–5 | 30 | 5 | 10 under “III Questions” | No separate section | 1 open case-analysis prompt; no supplied stem | Q1–30 present, four option texts per question. Q22 option C lacks normal punctuation; Q27 prints C twice and omits the D label. No verified key supplied. Provisional practice only. |
+| 2016 | 6–11 | 30 | 5 | 10 under “III Questions” | No separate section | 1 case with a combined, unnumbered prompt | Q1–30 and A–D option texts present. No verified key supplied. Provisional practice only. |
 | 2017 | 12–14 | 0 | 7 | 6 | 5 | 2 cases, 3 + 5 numbered parts | Written-only and available. Case 2 includes both verified figures. The current `frscmcq2017.js` is an empty placeholder. |
 | 2018 | 15–16 | 0 | 7 | 6 | 5 | 2 cases, 1 combined prompt + 4 numbered parts | Written-only and available. |
 | 2021 | 17–18 | 0 | 7 | 6 | 5 | 2 cases, 1 combined prompt + 6 numbered parts | Written-only and available. Case 2 includes the verified three-panel composite. |
 
 The MCQ sections are numbered continuously, including options that continue on the next page. No separate or reliably marked key was found for either MCQ year. The 2015 and 2016 general Written questions are counted under short answers for inventory purposes; retain their original section title and do not invent an essay classification. The 2015 case section is an open assignment, not a missing printed stem.
 
-The 2015 and 2016 MCQ banks require verified keys and owner review before enabling. The MCQ practice engine requires an answer index for scoring. Written-only papers omit the MCQ path. Written Practice and search use the case-level image array and show all relevant figures before case subquestions.
+The 2015 and 2016 MCQ banks require verified keys and owner review before enabling best scores. The MCQ practice engine requires an answer index for scoring. Written-only papers omit the MCQ path. Written Practice and search use the case-level image array and show all relevant figures before case subquestions.
 
 ## Bank preparation status
 
-Batch G.2 prepared the five Forensic Written banks and the 2015 and 2016 MCQ banks under `year-5/`. The figure-dependent 2017 and 2021 case entries reference this register in bank comments. Batch G.3 visually verified and linked the four owner-supplied PNGs and enabled the three Written-only years. Both MCQ keys and all Written answers remain pending.
+Batch G.2 prepared the five Forensic Written banks and the 2015 and 2016 MCQ banks under `year-5/`. The figure-dependent 2017 and 2021 case entries reference this register in bank comments. Batch G.3 visually verified and linked the four owner-supplied PNGs and enabled the three Written-only years. Batch G.4 added provisional MCQ keys without enabling best scores. Academic verification and all Written answers remain pending.
 
 ## Manual preparation checklist
 
@@ -87,4 +87,4 @@ Batch G.2 prepared the five Forensic Written banks and the 2015 and 2016 MCQ ban
 2. [x] Verify and attach Forensic 2017 Figures 1 and 2 from p. 13 in source order.
 3. [x] Verify and attach the complete Forensic 2021 composite from p. 18.
 4. [ ] Review case figures and independent previews on mobile, including opening the full-size PNGs.
-5. [ ] Verify the Forensic MCQ keys before enabling 2015 or 2016.
+5. [ ] Verify the Forensic MCQ keys before enabling best scores for 2015 or 2016.

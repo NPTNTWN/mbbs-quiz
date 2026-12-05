@@ -104,7 +104,7 @@
             " · Question " + number + (sub ? " · Part " + sub.number : "");
     }
 
-    function answerDetails(parent, text, formatted = false) {
+    function answerDetails(parent, text, formatted = false, reviewRecommended = false) {
         const details = append(parent, "details", null, "search-answer");
         append(details, "summary", "Reveal Answer", "nav-btn");
         details.addEventListener("toggle", () => {
@@ -118,6 +118,7 @@
             panel.classList.add("answer-model");
             if (formatted) panel.innerHTML = safeMarkup(text);
             else panel.textContent = text;
+            if (reviewRecommended) append(panel, "span", "Review recommended", "academic-notice");
         }
     }
 
@@ -155,9 +156,10 @@
                 append(options, "li").innerHTML = safeMarkup(option);
             });
             const correct = question.options?.[question.answerIndex];
-            const rationale = correct == null ? "" : "<strong>Answer:</strong> " + correct +
+            const caption = item.paper.provisionalAnswers ? "Suggested answer" : "Answer:";
+            const rationale = correct == null ? "" : "<strong>" + caption + "</strong> " + correct +
                 (question.explanation ? "<br><strong>Rationale:</strong> " + question.explanation : "");
-            answerDetails(preview, rationale, true);
+            answerDetails(preview, rationale, true, question.reviewRecommended);
         } else if (sub) {
             showSubquestion(preview, sub);
         } else if (question.subquestions?.length) {
