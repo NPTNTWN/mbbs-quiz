@@ -115,11 +115,18 @@ body {
 
 .subject-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: 16px;
 }
 
+@media (min-width: 640px) {
+    .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+}
+
 .subject-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 18px;
     background: var(--card, #fff);
     border: 1px solid var(--line, #e9e9e7);
@@ -327,9 +334,6 @@ body {
 .year-chip.is-soon { border-style: dotted; color: var(--muted, #787774); cursor: default; }
 .year-chip.is-soon:hover { background: var(--bg, #fbfbfa); border-color: var(--line, #e9e9e7); color: var(--muted, #787774); }
 
-/* Cards keep their own height, so a finished subject doesn't show empty space */
-.subject-grid { align-items: start; }
-
 /* Roadmap: compact mobile-friendly selectors and stat tiles */
 .curriculum-section .curriculum-controls { display: grid; gap: 10px; }
 .curriculum-section .curriculum-selector { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; }
@@ -483,4 +487,22 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .written-reveal:has(+ .answer-pending) { margin-right: 8px; }
 .search-answer .answer-pending { margin-top: 10px; }
 
+.pending-key-title { display: flex; align-items: center; gap: 6px; }
+.pending-key-icon {
+    display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--warn-tx); color: var(--warn-bg); font-size: 12px;
+}
+.pending-selection-line { display: grid; }
+.pending-selection-line > span { grid-area: 1 / 1; }
+.pending-selection-space { visibility: hidden; }
+
 .academic-notice { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+.semester-section + .semester-section { margin-top: 32px; }
+.semester-section h2 { margin: 0; font-size: 22px; line-height: 1.3; }
+.semester-count { margin: 4px 0 14px; color: var(--muted); font-size: 14px; }
+.option-btn[aria-pressed="true"], .map-btn.answered-neutral { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mcq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.mcq-selection .nav-btn { flex: 0 1 auto; min-height: 44px; }
+
+#preview-notice[hidden] { display: none; }

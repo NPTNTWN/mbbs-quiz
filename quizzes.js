@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.0.0" };
+const appInfo = { author: "Tawan22", version: "12.1.0-rc.2" };
 // Keep the static asset query in both HTML pages aligned with the release version.
 function releaseAsset(path) {
   const url = new URL(path, document.baseURI);
@@ -27,7 +27,7 @@ const quizList = [
   { subject: "Internal Medicine II", year: 2016, title: "Int Med II 2016", id: "intmed2016", file: "year-5/intmedmcq2016.js", writtenFile: "year-5/intmedwritten2016.js" },
   { subject: "Internal Medicine II", year: 2017, title: "Int Med II 2017", id: "intmed2017", file: "year-5/intmedmcq2017.js", writtenFile: "year-5/intmedwritten2017.js" },
   { subject: "Internal Medicine II", year: 2018, title: "Int Med II 2018", id: "intmed2018", file: "year-5/intmedmcq2018.js", writtenFile: "year-5/intmedwritten2018.js" },
-  { subject: "Internal Medicine II", year: 2020, title: "Int Med II 2020", id: "intmed2020", file: "year-5/intmedmcq2020.js", writtenFile: "year-5/intmedwritten2020.js", status: "soon", total: 30 },
+  { subject: "Internal Medicine II", year: 2020, title: "Int Med II 2020", id: "intmed2020", status: "soon", total: 30 },
   { subject: "Surgery II",           year: 2016, title: "Surgery II 2016", id: "surg2016",   file: "year-5/surgmcq2016.js", writtenFile: "year-5/surgwritten2016.js" },
   { subject: "Surgery II",           year: 2017, title: "Surgery II 2017", id: "surg2017",   file: "year-5/surgmcq2017.js", writtenFile: "year-5/surgwritten2017.js" },
   { subject: "Surgery II",           year: 2018, title: "Surgery II 2018", id: "surg2018",   file: "year-5/surgmcq2018.js", writtenFile: "year-5/surgwritten2018.js" },
@@ -41,10 +41,60 @@ const quizList = [
   { subject: "Forensic Medicine", year: 2021, title: "Forensic Med 2021", id: "frsc2021", writtenFile: "year-5/frscwritten2021.js" },
 ];
 
+const localDevelopment = location.protocol === "file:" ||
+  (["http:", "https:"].includes(location.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
+
+for (const [subject, bank, years] of [
+  ["Immunology", "immuno", ["2022-1", "2022-2"]],
+  ["Physiology", "physio", ["2022", "2023"]],
+  ["Microbiology", "micro", ["2022", "2023"]],
+  ["Molecular Biology", "molbio", ["2019", "2022"]],
+]) {
+  const reviewed = bank === "micro" || bank === "immuno";
+  for (const year of years) quizList.push({
+    subject, year, title: subject + " " + year, id: bank + year,
+    file: "year-3/" + bank + "mcq" + year + ".js",
+    writtenFile: "year-3/" + bank + "written" + year + ".js",
+    semester: 5,
+    ...(reviewed ? { reviewedStudyAnswers: true, provisionalAnswers: true, scorePreview: true } : { ungradedPractice: true }),
+    incompleteWritten: bank === "physio" && year === "2022",
+  });
+}
+function visiblePaper(paper) {
+  return paper.status !== "preview" || localDevelopment;
+}
+function canPracticePaper(paper) {
+  return !!paper && visiblePaper(paper) && paper.status !== "soon";
+}
+function paperSubject(paper) {
+  if (paper.semester !== 5) return subjects.find(s => s.name === paper.subject);
+  const course = curriculumCourses.find(c => c.year === 3 && c.semester === 1 && c.englishName === paper.subject);
+  const icons = { Physiology: "🫀", Microbiology: "🦠", Immunology: "🛡️", "Molecular Biology": "🧬" };
+  return { name: paper.subject, icon: icons[paper.subject] || "📘", credit: course?.credits || 0 };
+}
+
 // For soon [, status: "soon", total: 30 ] 
 // For Pregress [, status: "progress", total: 30 ]
 function paperModes(paper) {
   return paper.file ? (paper.writtenFile ? "MCQ · Written" : "MCQ") : "Written Practice";
+}
+
+// Source options remain intact for indexing, storage and source comparison.
+function displayMCQOption(option, question, index) {
+  if (question.id === "immuno2022-2-mcq-27" && index === 2) return option.replace("Gliobalstoma", "Glioblastoma");
+  if (index !== 0) return option;
+  if (question.id === "micro2023-mcq-19") return option.replace("Nasalpharyngeal carcinoma", "Nasopharyngeal carcinoma");
+  if (question.id === "micro2023-mcq-20") return option.replace("secretary and serum", "secretory and serum");
+  return option;
+}
+
+function mcqAnswerIndices(question) {
+  return question.answerIndices || (Number.isInteger(question.answerIndex) ? [question.answerIndex] : []);
+}
+
+function hasMCQExplanation(question) {
+  return typeof question.explanation === "string" &&
+    question.explanation.replace(/<[^>]*>|&nbsp;|&#160;|&#xa0;/gi, "").trim() !== "";
 }
 
 // Shared by Written practice and read-only search previews.

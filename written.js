@@ -48,6 +48,7 @@ function toggleWrittenAnswer(key) {
 }
 
 function renderWritten() {
+    updatePreviewNotice("written");
     const container = document.getElementById("quiz-container");
     const map = document.getElementById("question-map");
     const nav = document.querySelector(".nav-controls");
@@ -94,7 +95,7 @@ function renderWritten() {
     html += `<h3 class="question-text written-text">${writtenEscape(q.question)}</h3>`;
     if (q.caseText) {
         const paragraphs = q.caseText.replace(/ +(?=(?:Physical examination|Labs tests|Laboratory examinations|Auxiliary examinations|Supplementary inspection):)/gi, "\n\n");
-        html += `<div class="case-box written-text">${writtenEscape(paragraphs)}</div>`;
+        html += `<div class="case-box written-text">${writtenEscape(formatScientificText(paragraphs, chosenQuiz, q))}</div>`;
     }
     html += writtenFigureMarkup(q);
     if (q.type === "case" && q.subquestions?.length) {

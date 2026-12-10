@@ -43,6 +43,7 @@ function switchMode(mode) {
         button.setAttribute("aria-pressed", String(name === mode));
     });
     if (mode === "written") {
+        document.getElementById("mcq-explanation").innerHTML = "";
         elapsedSeconds = writtenClock.elapsed;
         isPaused = writtenClock.paused;
         if (pendingWritten) continueSaved();
@@ -114,19 +115,51 @@ function matchesSessionBank(mode, bank, signature) {
         signature === bankSignature(bank.map(({ images, imageLabels, ...question }) => question));
 }
 function sessionKey(mode) { return "mbbsquiz:session:" + chosenQuiz.id + ":" + mode; }
+// Reconstruct earlier banks only for the reviewed papers and known source fingerprints.
+function previousPreviewBank(bank, signature) {
+    if (!chosenQuiz.reviewedStudyAnswers) return null;
+    const id = chosenQuiz.id;
+    const pending = { micro2022: "761afd13:10605", micro2023: "a1e60fbf:11293",
+        "immuno2022-1": "c87a25b0:13605", "immuno2022-2": "ad2c21e9:12435" }[id];
+    const previousMicrobiology = id === "micro2023" && signature === "ccf5adea:12383";
+    if ((!pending || signature !== pending) && !previousMicrobiology) return null;
+    const prior = bank.map(question => {
+        if (previousMicrobiology && question.id !== "micro2023-mcq-6") return question;
+        const { answerIndices, reviewRecommended, ...original } = question;
+        if (question.id === "immuno2022-1-mcq-17" && question.options[1] === "B. TNF-α") {
+            original.options = question.options.map((option, i) => i === 1 ? "B. TNF-" : option);
+        }
+        return { ...original, answerIndex: null, explanation: "Answer pending.", answerStatus: "pending" };
+    });
+    return bankSignature(prior) === signature ? prior : null;
+}
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
-        if (!value || value.schema !== SESSION_SCHEMA || !matchesSessionBank(mode, bank, value.bank) ||
+        const previous = mode === "mcq" && value && previousPreviewBank(bank, value.bank);
+        if (!value || value.schema !== SESSION_SCHEMA || (!previous && !matchesSessionBank(mode, bank, value.bank)) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
             value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
             typeof value.paused !== "boolean") return null;
         if (mode === "mcq") {
+            const mixed = mixedPractice(bank);
+            // Dev.8 used this bank ungraded; dev.9 used it in mixed mode.
+            const previousMixed = previous && chosenQuiz.id === "micro2023" &&
+                value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
+            if (value.scoreMode !== (previousMixed || (mixed && !previous) ? "mixed" : undefined)) return null;
             if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
-                !value.answers.every((answer, i) => answer === null || (Number.isInteger(answer) && answer >= 0 && answer < bank[i].options.length)) ||
+                !value.answers.every((answer, i) => validSavedAnswer(answer, bank[i])) ||
                 !Array.isArray(value.times) || value.times.length !== bank.length ||
                 !value.times.every(t => Number.isInteger(t) && t >= 0) ||
-                value.score !== value.answers.reduce((n, a, i) => n + (a !== null && a === bank[i].answerIndex ? 1 : 0), 0)) return null;
+                value.score !== ((previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank))) return null;
+            if (value.drafts !== undefined && (!usesPreviewControls() || !Array.isArray(value.drafts) ||
+                value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
+                    draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
+            if (previous) {
+                value.bank = bankSignature(bank);
+                value.score = questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, bank);
+                if (mixed) value.scoreMode = "mixed";
+            }
         } else {
             if (value.index >= bank.length || !value.visited || typeof value.visited !== "object" ||
                 !value.revealed || typeof value.revealed !== "object" || Array.isArray(value.visited) || Array.isArray(value.revealed)) return null;
@@ -140,6 +173,10 @@ function readSession(mode, bank) {
         return value;
     } catch (e) { return null; }
 }
+function mcqSessionScore(answers, bank) {
+    return answers.reduce((total, answer, i) => total + Number((!usesPreviewControls() || gradablePreviewQuestion(bank[i])) &&
+        correctMCQResponse(bank[i], answer) === true), 0);
+}
 function saveCurrentSession() {
     if (typeof chosenQuiz === "undefined" || !chosenQuiz) return;
     let data;
@@ -148,6 +185,8 @@ function saveCurrentSession() {
         data = { schema: SESSION_SCHEMA, bank: bankSignature(myQuestionBank), stage: mcqStage,
             index: currentQuestionIndex, answers: activeQuestions.map(q => q.userAnswer), score: score,
             elapsed: elapsedSeconds, times: questionSeconds, paused: isPaused };
+        if (mixedPractice()) data.scoreMode = "mixed";
+        if (usesPreviewControls()) data.drafts = activeQuestions.map(q => q.draftChoices?.length ? q.draftChoices : null);
     } else {
         if (pendingWritten || writtenStage === "start" || typeof writtenQuestionBank === "undefined") return;
         data = { schema: SESSION_SCHEMA, bank: writtenBankSignature(writtenQuestionBank), stage: writtenStage,
@@ -174,7 +213,7 @@ function initializeSavedWritten() {
 function continueSaved() {
     if (practiceMode === "mcq") {
         const data = pendingMCQ; pendingMCQ = null;
-        activeQuestions = myQuestionBank.map((q, i) => ({ ...q, userAnswer: data.answers[i] }));
+        activeQuestions = myQuestionBank.map((q, i) => ({ ...q, userAnswer: data.answers[i], draftChoices: data.drafts?.[i] || [] }));
         currentQuestionIndex = data.index; score = data.score; questionSeconds = data.times.slice();
         elapsedSeconds = data.elapsed; isPaused = data.stage === "active"; mcqStage = data.stage; mcqReview = false;
         if (mcqStage === "complete") showFinalScore(document.getElementById("quiz-container"), true);

@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.0.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.0.0">
+    <script src="theme.js?v=12.1.0-rc.2"></script>
+    <link rel="stylesheet" href="style.css?v=12.1.0-rc.2">
 </head>
 
 <body>
@@ -31,6 +31,7 @@
 
         <!-- NEW: amber notice for papers that are not finished -->
         <div class="progress-notice" id="progress-notice" style="display:none"></div>
+        <p class="academic-notice" id="preview-notice" hidden></p>
 
         <!-- TIMER block 1 of 2: delete this block if you did NOT add the timer -->
         <div class="timer-row" id="timer-row" style="display:none">
@@ -54,6 +55,8 @@
             <button id="next-btn" class="nav-btn" onclick="nextQuestion()">Next &#8594;</button>
         </div>
 
+        <div id="mcq-explanation"></div>
+
         <div id="review-controls" class="review-controls" style="display:none"><button class="nav-btn" onclick="backToResults()">Back to Results</button></div>
 
         <div class="site-footer" id="site-footer"></div>
@@ -65,10 +68,13 @@
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="quizzes.js?v=12.0.0"></script>
-    <script src="app.js?v=12.0.0"></script>
-    <script src="written.js?v=12.0.0"></script>
-    <script src="session.js?v=12.0.0"></script>
+    <script src="curriculum-data.js?v=12.1.0-rc.2"></script>
+    <script src="quizzes.js?v=12.1.0-rc.2"></script>
+    <script src="science-typography.js?v=12.1.0-rc.2"></script>
+    <script src="preview.js?v=12.1.0-rc.2"></script>
+    <script src="app.js?v=12.1.0-rc.2"></script>
+    <script src="written.js?v=12.1.0-rc.2"></script>
+    <script src="session.js?v=12.1.0-rc.2"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -87,14 +93,14 @@
         const quizId = new URLSearchParams(location.search).get("set");
         const chosenQuiz = quizList.find(q => q.id === quizId);
 
-        if (!chosenQuiz || chosenQuiz.status === "soon") {
+        if (!canPracticePaper(chosenQuiz)) {
             document.getElementById("quiz-container").innerHTML =
                 'Quiz not found. <a href="index.html">Go back to the menu</a>';
         } else {
             document.title = chosenQuiz.title;
             document.getElementById("page-title").innerText = chosenQuiz.title;
 
-            const subjectInfo = subjects.find(s => s.name === chosenQuiz.subject);
+            const subjectInfo = paperSubject(chosenQuiz);
             if (subjectInfo) {
                 document.getElementById("quiz-subject").innerText =
                     subjectInfo.icon + "  " + subjectInfo.name + " · " + subjectInfo.credit.toFixed(1) + " credits";

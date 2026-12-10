@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.0.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.0.0">
+    <script src="theme.js?v=12.1.0-rc.2"></script>
+    <link rel="stylesheet" href="style.css?v=12.1.0-rc.2">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -26,12 +26,12 @@
 
         <section id="mcq-panel" role="tabpanel" aria-labelledby="mcq-tab">
             <div class="menu-hero">
-                <p class="menu-eyebrow">YEAR 5 · SEMESTER 9</p>
+                <p class="menu-eyebrow">MBBS PAST-PAPER COLLECTION</p>
                 <h1 class="menu-title">Exam Practice</h1>
                 <p class="menu-sub">Choose a subject and examination year.</p>
                 <div class="menu-stats" id="menu-stats"></div>
             </div>
-            <div id="menu" class="subject-grid"></div>
+            <div id="menu"></div>
         </section>
 
         <section id="roadmap-panel" role="tabpanel" aria-labelledby="roadmap-tab" hidden>
@@ -45,13 +45,14 @@
             </div>
             <section id="search-list">
                 <form id="search-form" class="search-form">
-                    <input id="search-query" type="search" aria-label="Medical keyword" placeholder="Enter a medical keyword" maxlength="120">
+                    <input id="search-query" type="search" aria-label="Keyword or exam reference" aria-describedby="search-guidance" placeholder="Keyword or exam reference" maxlength="120">
                     <select id="search-filter" aria-label="Question type">
                         <option value="all">All</option><option value="mcq">MCQ</option><option value="written">Written</option>
                     </select>
                     <button type="submit" class="nav-btn search-primary">Search</button>
                 </form>
-                <p id="search-status" class="search-meta" role="status">Enter a keyword to search available exam questions.</p>
+                <p id="search-guidance" class="search-meta">Search by keyword or exam reference, e.g. Molecular Biology 2022 Q35.</p>
+                <p id="search-status" class="search-meta" role="status"></p>
                 <div id="search-results" class="search-results"></div>
             </section>
             <section id="search-preview" hidden></section>
@@ -61,27 +62,34 @@
 
     </div>
 
-    <script src="quizzes.js?v=12.0.0"></script>
-    <script src="search.js?v=12.0.0" defer></script>
+    <script src="curriculum-data.js?v=12.1.0-rc.2"></script>
+    <script src="quizzes.js?v=12.1.0-rc.2"></script>
+    <script src="science-typography.js?v=12.1.0-rc.2"></script>
+    <script src="search.js?v=12.1.0-rc.2" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
-        const groups = {};
-        quizList.forEach(q => (groups[q.subject] = groups[q.subject] || []).push(q));
-
-        const known = subjects.filter(s => !s.hideCard).sort((a, b) => b.credit - a.credit);
-        const unknown = Object.keys(groups)
-            .filter(name => !subjects.some(s => s.name === name))
-            .map(name => ({ name: name, credit: 0, icon: "📘" }));
-        const allSubjects = known.concat(unknown);
-
-        const totalCredits = subjects.reduce((sum, s) => sum + s.credit, 0);
-        const maxCredit = Math.max(...known.map(s => s.credit));
-
-        document.getElementById("menu-stats").innerHTML =
-            `<span class="stat-chip">${subjects.length} subjects</span>` +
-            `<span class="stat-chip">${totalCredits.toFixed(1)} credits</span>` +
-            `<span class="stat-chip">${quizList.filter(q => q.status !== "soon").length} available papers</span>`;
+        const papers = quizList.filter(visiblePaper);
+        const semesters = [{ semester: 9, year: 5 }, { semester: 5, year: 3 }]
+            .map(group => ({ ...group, papers: papers.filter(q => (q.semester || 9) === group.semester) }))
+            .filter(group => group.papers.length);
+        const paperSubjects = list => [...new Map(list.map(q => [q.subject, q])).values()].map(paperSubject);
+        const shownSubjects = paperSubjects(papers);
+        const totalCredits = shownSubjects.reduce((sum, s) => sum + s.credit, 0);
+        const paperCounts = list => {
+            const available = list.filter(q => q.status !== "preview" && canPracticePaper(q)).length;
+            const previews = list.filter(q => q.status === "preview").length;
+            return [
+                available ? available + " available " + (available === 1 ? "paper" : "papers") : "",
+                previews ? previews + " local " + (previews === 1 ? "preview" : "previews") : "",
+            ].filter(Boolean);
+        };
+        document.getElementById("menu-stats").innerHTML = [
+            shownSubjects.length + " subjects",
+            totalCredits.toFixed(1) + " credits",
+            ...paperCounts(papers),
+            semesters.length + (semesters.length === 1 ? " semester" : " semesters"),
+        ].map(stat => '<span class="stat-chip">' + stat + '</span>').join("");
 
         function fmt(sec) {
             const m = Math.floor(sec / 60), s = sec % 60;
@@ -98,29 +106,43 @@
                 return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
             }
             const inProgress = q.status === "progress";
-            const best = inProgress || q.provisionalAnswers ? null : getBest(q.id);
+            const best = inProgress || q.status === "preview" || q.provisionalAnswers || q.ungradedPractice ? null : getBest(q.id);
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
             return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${bestText}</a>`;
         }
 
-        let html = "";
-        allSubjects.forEach(s => {
-            const all = (groups[s.name] || []).sort((a, b) => b.year - a.year);
+        function semesterCards({ semester, year, papers: registered }) {
+            const known = paperSubjects(registered).sort((a, b) => b.credit - a.credit);
+            const maxCredit = Math.max(...known.map(s => s.credit));
+            const cards = known.map(s => subjectCard(s, registered.filter(q => q.subject === s.name), maxCredit));
+            const comingSoon = registered.filter(q => q.status === "soon").length;
+            const counts = [known.length + " subjects", ...paperCounts(registered)];
+            if (comingSoon) counts.push(comingSoon + " coming soon");
+            return '<section class="semester-section" aria-labelledby="semester-' + semester + '">' +
+                '<h2 id="semester-' + semester + '">Year ' + year + ' Semester ' + semester + '</h2>' +
+                '<p class="semester-count">' + counts.join(" · ") + '</p>' +
+                '<div class="subject-grid">' + cards.join("") + '</div></section>';
+        }
+
+        function subjectCard(s, all, maxCredit) {
+            all.sort((a, b) => String(b.year).localeCompare(String(a.year)));
             const ready = all.filter(q => !q.status);
             const progress = all.filter(q => q.status === "progress");
             const soon = all.filter(q => q.status === "soon");
-            const count = ready.length + progress.length;
+            const preview = all.filter(q => q.status === "preview");
+            const count = ready.length + progress.length + preview.length;
             const creditText = s.credit > 0 ? s.credit.toFixed(1) + " credits" : "";
             const weight = s.credit > 0 ? (s.credit / maxCredit) * 100 : 0;
 
             const rows = [
                 { list: ready,    label: "",            cls: "" },
                 { list: progress, label: "In progress", cls: "row-progress" },
+                { list: preview, label: "", cls: "" },
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
-            const modes = new Set(all.filter(q => !q.status || q.status === "progress").map(paperModes));
+            const modes = new Set(all.filter(canPracticePaper).map(paperModes));
             const modeLabel = mode => '<p class="paper-modes">' + mode + '</p>';
             function renderYearRow(row, list, sharedModes) {
                 if (!list.length) return "";
@@ -132,11 +154,11 @@
             if (modes.size > 1) {
                 for (const mode of modes) {
                     yearsHtml += '<div class="paper-mode-group">' + modeLabel(mode) +
-                        rows.slice(0, 2).map(row =>
+                        rows.slice(0, -1).map(row =>
                             renderYearRow(row, row.list.filter(q => paperModes(q) === mode), true)
                         ).join("") + '</div>';
                 }
-                yearsHtml += renderYearRow(rows[2], soon, false);
+                yearsHtml += renderYearRow(rows.at(-1), soon, false);
             } else {
                 const sharedModes = modes.size === 1 && !modes.has("MCQ") ? [...modes][0] : "";
                 yearsHtml = (sharedModes ? modeLabel(sharedModes) : "") +
@@ -144,25 +166,24 @@
             }
             if (!yearsHtml) yearsHtml = `<div class="year-row"><span class="coming-soon">Coming soon</span></div>`;
 
-            html += `
+            return `
             <div class="subject-card${count === 0 ? " is-empty" : ""}">
                 <div class="subject-head">
                     <div class="subject-icon">${s.icon}</div>
                     <div class="subject-info">
                         <div class="subject-name">${s.name}</div>
-                        <div class="subject-count">${count} past paper${count === 1 ? "" : "s"}</div>
+                        <div class="subject-count">${count} past paper${count === 1 ? "" : "s"}${preview.length ? " · Local preview" : ""}</div>
                     </div>
                     ${creditText ? `<div class="credit-badge">${creditText}</div>` : ""}
                 </div>
                 <div class="weight-bar" title="Weight compared with the highest-credit subject"><i style="width:${weight}%"></i></div>
                 ${yearsHtml}
             </div>`;
-        });
-        document.getElementById("menu").innerHTML = html;
+        }
+        document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
     </script>
 
-    <script src="curriculum-data.js?v=12.0.0"></script>
-    <script src="curriculum.js?v=12.0.0"></script>
+    <script src="curriculum.js?v=12.1.0-rc.2"></script>
     <script>
         initCurriculum();
     </script>

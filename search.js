@@ -12,6 +12,29 @@
     let catalog;
     let previousResult;
     let request = 0;
+    const formatHint = "Try a keyword or a reference such as Molecular Biology 2022 Q35.";
+    const subjectNames = new Set(quizList.map(paper => normalize(paper.subject)));
+
+    function normalize(text) {
+        return text.trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function examinationReference(text) {
+        if (subjectNames.has(text)) return { subject: text };
+        const parts = /^(.+?) (\d{4}(?:\s*-\s*\d+)?)(?: q\s*(\d+))?$/.exec(text);
+        if (!parts || !subjectNames.has(parts[1])) return null;
+        return { subject: parts[1], year: parts[2].replace(/\s/g, ""), number: parts[3] };
+    }
+
+    function questionNumber(question, index) {
+        return question.number ?? /^\s*(\d+)\s*[.)]/.exec(question.question)?.[1] ?? index + 1;
+    }
+
+    function matchesReference(item, ref) {
+        return normalize(item.paper.subject) === ref.subject &&
+            (ref.year === undefined || String(item.paper.year) === ref.year) &&
+            (ref.number === undefined || String(questionNumber(item.question, item.index)) === ref.number);
+    }
 
     function loadBank(path, mode) {
         return new Promise((resolve, reject) => {
@@ -73,11 +96,20 @@
         const prompt = plainText(sub ? sub.question : question.question);
         const stem = plainText(question.caseText);
         const searchable = sub ? prompt : [prompt, stem].filter(Boolean).join(" ");
-        return { paper, mode, question, index, sub, prompt, searchable: searchable.toLowerCase() };
+        const notation = !sub && hasScientificPilot(paper, question)
+            ? scientificSearchTokens([searchable, ...(question.options || []).map(plainText), plainText(question.explanation)].join(" "))
+            : null;
+        const spellings = mode === "mcq" && paper.reviewedStudyAnswers
+            ? (question.options || []).flatMap((option, i) => {
+                const display = displayMCQOption(option, question, i);
+                return display === option ? [] : [plainText(option), plainText(display)];
+            }).join(" ").toLowerCase()
+            : "";
+        return { paper, mode, question, index, sub, prompt, notation, searchable: (searchable + " " + spellings).trim().toLowerCase() };
     }
 
     async function buildCatalog() {
-        const papers = quizList.filter(paper => !paper.status);
+        const papers = quizList.filter(paper => canPracticePaper(paper) && (!paper.status || paper.status === "preview"));
         const jobs = papers.flatMap(paper => [["mcq", paper.file], ["written", paper.writtenFile]]
             .filter(([, path]) => path).map(([mode, path]) => ({ paper, mode, path })));
         const banks = await Promise.allSettled(jobs.map(job => loadBank(job.path, job.mode)));
@@ -98,9 +130,9 @@
 
     function describe({ paper, mode, question, index, sub }) {
         const label = mode === "mcq" ? "MCQ" : "Written";
-        const number = question.number ?? /^\s*(\d+)[.)]/.exec(question.question)?.[1] ?? index + 1;
+        const number = questionNumber(question, index);
         const section = question.section ? " · " + question.section : "";
-        return paper.subject + " · " + paper.year + " · " + label + section +
+        return paper.subject + " · " + paper.year + (paper.status === "preview" ? " · Local preview" : "") + " · " + label + section +
             " · Question " + number + (sub ? " · Part " + sub.number : "");
     }
 
@@ -138,9 +170,9 @@
         back.onclick = showList;
         append(preview, "p", describe(item) + (question.marks == null ? "" : " · " + question.marks + " marks"), "written-heading");
         const title = append(preview, "h3", null, "question-text");
-        title.innerHTML = safeMarkup(question.question);
+        title.innerHTML = safeMarkup(mode === "mcq" ? formatScientificText(question.question, item.paper, question) : question.question);
         if (question.caseText) {
-            append(preview, "div", null, "case-box").innerHTML = safeMarkup(question.caseText);
+            append(preview, "div", null, "case-box").innerHTML = safeMarkup(formatScientificText(question.caseText, item.paper, question));
         }
         if (mode === "written") preview.insertAdjacentHTML("beforeend", writtenFigureMarkup(question));
         else (question.images || []).forEach(path => {
@@ -152,14 +184,17 @@
         });
         if (mode === "mcq") {
             const options = append(preview, "ul", null, "search-options");
-            (question.options || []).forEach(option => {
-                append(options, "li").innerHTML = safeMarkup(option);
+            (question.options || []).forEach((option, i) => {
+                append(options, "li").innerHTML = safeMarkup(formatScientificText(displayMCQOption(option, question, i), item.paper, question));
             });
-            const correct = question.options?.[question.answerIndex];
-            const caption = item.paper.provisionalAnswers ? "Suggested answer" : "Answer:";
-            const rationale = correct == null ? "" : "<strong>" + caption + "</strong> " + correct +
-                (question.explanation ? "<br><strong>Rationale:</strong> " + question.explanation : "");
-            answerDetails(preview, rationale, true, question.reviewRecommended);
+            const correct = mcqAnswerIndices(question).map(i => displayMCQOption(question.options[i], question, i)).join(" + ");
+            const caption = item.paper.reviewedStudyAnswers ? "Academically reviewed study answer (unofficial):"
+                : item.paper.provisionalAnswers ? "Suggested answer" : "Answer:";
+            const rationale = !correct ? "" : "<strong>" + caption + "</strong> " + formatScientificText(correct, item.paper, question) +
+                (hasMCQExplanation(question) ? "<br><strong>Rationale:</strong> " + formatScientificText(question.explanation, item.paper, question) : "");
+            if (question.requiredChoices === 2) append(preview, "p", "Select two answers.", "academic-notice");
+            if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) append(preview, "p", "Answer key pending.", "academic-notice");
+            else answerDetails(preview, rationale, true, question.reviewRecommended);
         } else if (sub) {
             showSubquestion(preview, sub);
         } else if (question.subquestions?.length) {
@@ -181,12 +216,14 @@
 
     async function search() {
         const current = ++request;
-        const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const text = normalize(query.value);
         results.replaceChildren();
-        if (!terms.length) {
-            status.textContent = "Enter a keyword to search available exam questions.";
+        if (!text) {
+            status.textContent = formatHint;
             return;
         }
+        const ref = examinationReference(text);
+        const terms = normalizeScientificQuery(text).split(" ");
         const mode = filter.value;
         status.textContent = "Loading questions…";
         catalog ||= buildCatalog();
@@ -194,11 +231,11 @@
         if (current !== request) return;
         if (failed) catalog = null;
         const matches = entries.filter(item => (mode === "all" || mode === item.mode) &&
-            terms.every(term => item.searchable.includes(term)));
+            (ref ? matchesReference(item, ref) : terms.every(term => item.searchable.includes(term) || matchesScientificTerm(item.notation, term))));
         const warning = failed ? " Some question banks could not load. Search again to retry." : "";
         status.textContent = matches.length
             ? matches.length + (matches.length === 1 ? " match." : " matches.") + warning
-            : (failed ? "No matches in the loaded papers." : "No questions match your search.") + warning;
+            : (failed ? "No matches in the loaded papers." : "No questions match your search.") + " " + formatHint + warning;
         let offset = 0;
         function showMore() {
             matches.slice(offset, offset + 25).forEach(item => {
