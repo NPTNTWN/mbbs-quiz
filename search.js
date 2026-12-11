@@ -96,16 +96,19 @@
         const prompt = plainText(sub ? sub.question : question.question);
         const stem = plainText(question.caseText);
         const searchable = sub ? prompt : [prompt, stem].filter(Boolean).join(" ");
-        const notation = !sub && hasScientificPilot(paper, question)
-            ? scientificSearchTokens([searchable, ...(question.options || []).map(plainText), plainText(question.explanation)].join(" "))
-            : null;
+        const reviewed = !sub && hasScientificPilot(paper, question);
+        const displayText = reviewed ? [question.question, question.caseText].map(
+            text => plainText(formatScientificText(text, paper, question))).join(" ") : "";
+        const notation = reviewed ? scientificSearchTokens(
+            [question.question, question.caseText, ...(question.options || []), question.explanation]
+                .flatMap(text => [plainText(text), plainText(formatScientificText(text, paper, question))]).join(" ")) : null;
         const spellings = mode === "mcq" && paper.reviewedStudyAnswers
             ? (question.options || []).flatMap((option, i) => {
                 const display = displayMCQOption(option, question, i);
                 return display === option ? [] : [plainText(option), plainText(display)];
             }).join(" ").toLowerCase()
             : "";
-        return { paper, mode, question, index, sub, prompt, notation, searchable: (searchable + " " + spellings).trim().toLowerCase() };
+        return { paper, mode, question, index, sub, prompt, notation, searchable: [searchable, displayText, spellings].join(" ").trim().toLowerCase() };
     }
 
     async function buildCatalog() {
@@ -170,7 +173,7 @@
         back.onclick = showList;
         append(preview, "p", describe(item) + (question.marks == null ? "" : " · " + question.marks + " marks"), "written-heading");
         const title = append(preview, "h3", null, "question-text");
-        title.innerHTML = safeMarkup(mode === "mcq" ? formatScientificText(question.question, item.paper, question) : question.question);
+        title.innerHTML = safeMarkup(formatScientificText(question.question, item.paper, question));
         if (question.caseText) {
             append(preview, "div", null, "case-box").innerHTML = safeMarkup(formatScientificText(question.caseText, item.paper, question));
         }

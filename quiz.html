@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.2.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.2.0">
+    <script src="theme.js?v=12.2.1"></script>
+    <link rel="stylesheet" href="style.css?v=12.2.1">
 </head>
 
 <body>
@@ -40,6 +40,18 @@
                 <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">Pause</button>
                 <button class="pause-btn" onclick="requestFinish()">Finish</button>
             </div>
+            <button type="button" id="floating-quiz-header" class="floating-quiz-header" inert>
+                <span class="floating-quiz-line">
+                    <span class="floating-quiz-icon" aria-hidden="true"></span>
+                    <span class="floating-quiz-subject"></span>
+                    <span class="floating-quiz-year"></span>
+                    <span class="floating-quiz-position"></span>
+                </span>
+                <span class="floating-quiz-line floating-quiz-details">
+                    <span class="floating-quiz-mode"></span>
+                    <span class="floating-quiz-score"></span>
+                </span>
+            </button>
         </div>
 
         <div class="progress-bar-container">
@@ -68,13 +80,14 @@
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="curriculum-data.js?v=12.2.0"></script>
-    <script src="quizzes.js?v=12.2.0"></script>
-    <script src="science-typography.js?v=12.2.0"></script>
-    <script src="preview.js?v=12.2.0"></script>
-    <script src="app.js?v=12.2.0"></script>
-    <script src="written.js?v=12.2.0"></script>
-    <script src="session.js?v=12.2.0"></script>
+    <script src="curriculum-data.js?v=12.2.1"></script>
+    <script src="quizzes.js?v=12.2.1"></script>
+    <script src="science-typography.js?v=12.2.1"></script>
+    <script src="preview.js?v=12.2.1"></script>
+    <script src="app.js?v=12.2.1"></script>
+    <script src="written.js?v=12.2.1"></script>
+    <script src="session.js?v=12.2.1"></script>
+    <script src="quiz-header.js?v=12.2.1"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -106,6 +119,7 @@
                     subjectInfo.icon + "  " + subjectInfo.name + " · " + subjectInfo.credit.toFixed(1) + " credits";
             }
 
+            initializeFloatingHeader(subjectInfo, chosenQuiz.year);
             if (!chosenQuiz.file && chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile));
             else loadMCQBank();
         }

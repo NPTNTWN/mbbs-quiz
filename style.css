@@ -506,3 +506,27 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .mcq-selection .nav-btn { flex: 0 1 auto; min-height: 44px; }
 
 #preview-notice[hidden] { display: none; }
+
+/* The optional detail strip extends the existing sticky bar without moving its controls. */
+.floating-quiz-enabled .timer-row { top: env(safe-area-inset-top, 0px); }
+.floating-quiz-header {
+    position: absolute; inset: calc(100% - 6px) 0 auto; width: 100%; min-height: 44px;
+    appearance: none; padding: 0 0 6px; border: 0; border-radius: 0; background: inherit; color: var(--text);
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.4;
+    text-align: start; cursor: pointer;
+    visibility: hidden; opacity: 0; clip-path: inset(0 0 100%); pointer-events: none;
+    transition: clip-path 150ms, opacity 150ms, visibility 0s 150ms;
+}
+.has-floating-quiz-header:not([inert]) .floating-quiz-header {
+    visibility: visible; opacity: 1; clip-path: inset(0); pointer-events: auto;
+    transition-delay: 0s;
+}
+.container[inert] .floating-quiz-header { transition: none; }
+.floating-quiz-header:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.floating-quiz-line { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.floating-quiz-subject, .floating-quiz-mode { overflow: hidden; text-overflow: ellipsis; }
+.floating-quiz-position, .floating-quiz-score { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.floating-quiz-position { color: var(--accent); }
+.floating-quiz-details { color: var(--muted); font-size: 12px; }
+.floating-quiz-score:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .floating-quiz-header { transition: none; } }

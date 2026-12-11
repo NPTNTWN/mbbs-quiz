@@ -92,7 +92,7 @@ function renderWritten() {
         map.appendChild(button);
     });
     let html = `<div class="written-heading"><span>${writtenEscape(q.section)}</span><span>Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</span></div>`;
-    html += `<h3 class="question-text written-text">${writtenEscape(q.question)}</h3>`;
+    html += `<h3 class="question-text written-text">${writtenEscape(formatScientificText(q.question, chosenQuiz, q))}</h3>`;
     if (q.caseText) {
         const paragraphs = q.caseText.replace(/ +(?=(?:Physical examination|Labs tests|Laboratory examinations|Auxiliary examinations|Supplementary inspection):)/gi, "\n\n");
         html += `<div class="case-box written-text">${writtenEscape(formatScientificText(paragraphs, chosenQuiz, q))}</div>`;
