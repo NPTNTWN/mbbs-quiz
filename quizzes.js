@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.1.0-rc.2" };
+const appInfo = { author: "Tawan22", version: "12.2.0" };
 // Keep the static asset query in both HTML pages aligned with the release version.
 function releaseAsset(path) {
   const url = new URL(path, document.baseURI);
@@ -60,6 +60,14 @@ for (const [subject, bank, years] of [
     incompleteWritten: bank === "physio" && year === "2022",
   });
 }
+for (const year of [2017, 2018, 2019]) {
+  quizList.push({
+    subject: "Pharmacology II", year, title: "Pharmacology II " + year, id: "pharma" + year,
+    file: "year-4/pharmamcq" + year + ".js",
+    writtenFile: "year-4/pharmawritten" + year + ".js",
+    semester: 7, ungradedPractice: true,
+  });
+}
 function visiblePaper(paper) {
   return paper.status !== "preview" || localDevelopment;
 }
@@ -67,6 +75,10 @@ function canPracticePaper(paper) {
   return !!paper && visiblePaper(paper) && paper.status !== "soon";
 }
 function paperSubject(paper) {
+  if (paper.semester === 7) {
+    const course = curriculumCourses.find(c => c.id === 31);
+    return { name: course.englishName, icon: "💊", credit: course.credits };
+  }
   if (paper.semester !== 5) return subjects.find(s => s.name === paper.subject);
   const course = curriculumCourses.find(c => c.year === 3 && c.semester === 1 && c.englishName === paper.subject);
   const icons = { Physiology: "🫀", Microbiology: "🦠", Immunology: "🛡️", "Molecular Biology": "🧬" };

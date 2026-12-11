@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.1.0-rc.2"></script>
-    <link rel="stylesheet" href="style.css?v=12.1.0-rc.2">
+    <script src="theme.js?v=12.2.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.2.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -62,15 +62,15 @@
 
     </div>
 
-    <script src="curriculum-data.js?v=12.1.0-rc.2"></script>
-    <script src="quizzes.js?v=12.1.0-rc.2"></script>
-    <script src="science-typography.js?v=12.1.0-rc.2"></script>
-    <script src="search.js?v=12.1.0-rc.2" defer></script>
+    <script src="curriculum-data.js?v=12.2.0"></script>
+    <script src="quizzes.js?v=12.2.0"></script>
+    <script src="science-typography.js?v=12.2.0"></script>
+    <script src="search.js?v=12.2.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
         const papers = quizList.filter(visiblePaper);
-        const semesters = [{ semester: 9, year: 5 }, { semester: 5, year: 3 }]
+        const semesters = [{ semester: 9, year: 5 }, { semester: 7, year: 4 }, { semester: 5, year: 3 }]
             .map(group => ({ ...group, papers: papers.filter(q => (q.semester || 9) === group.semester) }))
             .filter(group => group.papers.length);
         const paperSubjects = list => [...new Map(list.map(q => [q.subject, q])).values()].map(paperSubject);
@@ -101,7 +101,7 @@
             catch (e) { return null; }
         }
 
-        function yearChip(q, sharedModes) {
+        function yearChip(q, sharedModes, showPendingKey) {
             if (q.status === "soon") {
                 return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
             }
@@ -110,7 +110,8 @@
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
-            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${bestText}</a>`;
+            const pendingText = showPendingKey ? '<span class="chip-availability">MCQ key pending</span>' : "";
+            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${pendingText}${bestText}</a>`;
         }
 
         function semesterCards({ semester, year, papers: registered }) {
@@ -143,12 +144,14 @@
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
             const modes = new Set(all.filter(canPracticePaper).map(paperModes));
+            const mcqPapers = all.filter(q => q.file && canPracticePaper(q));
+            const questionsOnly = mcqPapers.length > 0 && mcqPapers.every(q => q.ungradedPractice);
             const modeLabel = mode => '<p class="paper-modes">' + mode + '</p>';
             function renderYearRow(row, list, sharedModes) {
                 if (!list.length) return "";
                 const label = row.label ? '<span class="row-label">' + row.label + '</span>' : "";
                 return '<div class="year-row ' + row.cls + '">' + label +
-                    list.map(q => yearChip(q, sharedModes)).join("") + '</div>';
+                    list.map(q => yearChip(q, sharedModes, !questionsOnly && q.file && q.ungradedPractice)).join("") + '</div>';
             }
             let yearsHtml = "";
             if (modes.size > 1) {
@@ -177,13 +180,14 @@
                     ${creditText ? `<div class="credit-badge">${creditText}</div>` : ""}
                 </div>
                 <div class="weight-bar" title="Weight compared with the highest-credit subject"><i style="width:${weight}%"></i></div>
+                ${questionsOnly ? modeLabel("Questions only · Answers pending") : ""}
                 ${yearsHtml}
             </div>`;
         }
         document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
     </script>
 
-    <script src="curriculum.js?v=12.1.0-rc.2"></script>
+    <script src="curriculum.js?v=12.2.0"></script>
     <script>
         initCurriculum();
     </script>
