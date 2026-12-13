@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.2.1"></script>
-    <link rel="stylesheet" href="style.css?v=12.2.1">
+    <script src="theme.js?v=12.3.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.3.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -62,10 +62,10 @@
 
     </div>
 
-    <script src="curriculum-data.js?v=12.2.1"></script>
-    <script src="quizzes.js?v=12.2.1"></script>
-    <script src="science-typography.js?v=12.2.1"></script>
-    <script src="search.js?v=12.2.1" defer></script>
+    <script src="curriculum-data.js?v=12.3.0"></script>
+    <script src="quizzes.js?v=12.3.0"></script>
+    <script src="science-typography.js?v=12.3.0"></script>
+    <script src="search.js?v=12.3.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -102,8 +102,9 @@
         }
 
         function yearChip(q, sharedModes, showPendingKey) {
+            const partial = q.sourceCompleteness ? '<span class="chip-partial">Partial</span>' : "";
             if (q.status === "soon") {
-                return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span></span>`;
+                return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span>${partial}</span>`;
             }
             const inProgress = q.status === "progress";
             const best = inProgress || q.status === "preview" || q.provisionalAnswers || q.ungradedPractice ? null : getBest(q.id);
@@ -111,7 +112,7 @@
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
             const pendingText = showPendingKey ? '<span class="chip-availability">MCQ key pending</span>' : "";
-            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${pendingText}${bestText}</a>`;
+            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${partial}${pendingText}${bestText}</a>`;
         }
 
         function semesterCards({ semester, year, papers: registered }) {
@@ -187,7 +188,7 @@
         document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
     </script>
 
-    <script src="curriculum.js?v=12.2.1"></script>
+    <script src="curriculum.js?v=12.3.0"></script>
     <script>
         initCurriculum();
     </script>

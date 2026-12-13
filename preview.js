@@ -3,9 +3,13 @@ function usesPreviewControls() {
     return chosenQuiz.status === "preview" || chosenQuiz.reviewedStudyAnswers === true || chosenQuiz.ungradedPractice === true;
 }
 
+function isMultipleAnswer(question) {
+    return !!question.requiredChoices || question.multipleAnswers === true;
+}
+
 function gradablePreviewQuestion(question) {
     if (question.answerStatus === "pending") return false;
-    return question.requiredChoices
+    return isMultipleAnswer(question)
         ? validPreviewChoices(question.answerIndices, question, true)
         : Number.isInteger(question.answerIndex) && question.answerIndex >= 0 && question.answerIndex < question.options.length;
 }
@@ -25,9 +29,10 @@ function questionOnlyPractice(bank = activeQuestions) {
 
 function correctMCQResponse(question, response) {
     if (question.answerStatus === "pending") return false;
-    if (!question.requiredChoices) return Number.isInteger(response) && response === question.answerIndex;
+    if (!isMultipleAnswer(question)) return Number.isInteger(response) && response === question.answerIndex;
     return validPreviewChoices(response, question, true) &&
-        question.answerIndices?.length === question.requiredChoices &&
+        validPreviewChoices(question.answerIndices, question, true) &&
+        response.length === question.answerIndices.length &&
         response.every(index => question.answerIndices.includes(index));
 }
 
@@ -91,7 +96,7 @@ function pendingAnswerNotice(answered) {
 }
 
 function previewOptions(q) {
-    const selected = q.requiredChoices ? q.userAnswer || q.draftChoices || [] : [q.userAnswer];
+    const selected = isMultipleAnswer(q) ? q.userAnswer || q.draftChoices || [] : [q.userAnswer];
     const locked = mcqReview || q.userAnswer !== null;
     const correct = !questionOnlyPractice() && gradablePreviewQuestion(q) && q.userAnswer !== null ? mcqAnswerIndices(q) : [];
     const pending = !gradablePreviewQuestion(q) ? pendingAnswerNotice(q.userAnswer !== null) : "";
@@ -99,28 +104,35 @@ function previewOptions(q) {
         const feedback = correct.includes(index) ? " correct" : correct.length && selected.includes(index) ? " incorrect" : "";
         return `<button type="button" class="option-btn${feedback}" aria-pressed="${selected.includes(index)}" ${locked ? "disabled" : ""} onclick="selectPreviewOption(this, ${index})">${formatScientificText(displayMCQOption(option, q, index), chosenQuiz, q)}</button>`;
     }).join("");
-    if (!q.requiredChoices) return pending + options;
-    return pending + '<p class="academic-notice">Select two answers.</p>' + options +
-        `<div class="mcq-selection"><span id="selection-count" aria-live="polite">${selected.length} / ${q.requiredChoices} selected${q.userAnswer !== null && !pending ? " · Confirmed" : ""}</span>` +
-        (mcqReview || (locked && !pending) ? "" : `<button id="confirm-selection" class="nav-btn" type="button" onclick="confirmPreviewSelection()" ${locked || selected.length !== q.requiredChoices ? "disabled" : ""}>Confirm Selection</button>`) +
+    if (!isMultipleAnswer(q)) return pending + options;
+    const instructions = q.requiredChoices ? "Select two answers." : "Select all applicable answers.";
+    const draft = q.draftChoices || [];
+    return pending + `<p class="academic-notice">${instructions}</p>` + options +
+        `<div class="mcq-selection"><span id="selection-count" aria-live="polite">${previewSelectionCount(q, selected)}${q.userAnswer !== null && !pending ? " · Confirmed" : ""}</span>` +
+        (mcqReview || (locked && !pending) ? "" : `<button id="confirm-selection" class="nav-btn" type="button" onclick="confirmPreviewSelection()" ${locked || !validPreviewChoices(draft, q, true) ? "disabled" : ""}>Confirm Selection</button>`) +
         "</div>";
+}
+
+function previewSelectionCount(question, selected) {
+    const target = question.requiredChoices ? " / " + question.requiredChoices : "";
+    return selected.length + target + " selected";
 }
 
 function selectPreviewOption(button, index) {
     const q = activeQuestions[currentQuestionIndex];
     if (!usesPreviewControls() || mcqReview || q.userAnswer !== null) return;
-    if (!q.requiredChoices) {
+    if (!isMultipleAnswer(q)) {
         q.userAnswer = index;
         lockPreviewOptions(button);
     } else {
         const selected = q.draftChoices ||= [];
         const existing = selected.indexOf(index);
         if (existing !== -1) selected.splice(existing, 1);
-        else if (selected.length < q.requiredChoices) selected.push(index);
+        else if (validPreviewChoices([...selected, index], q, false)) selected.push(index);
         else return;
         button.setAttribute("aria-pressed", String(selected.includes(index)));
-        document.getElementById("selection-count").textContent = selected.length + " / " + q.requiredChoices + " selected";
-        document.getElementById("confirm-selection").disabled = selected.length !== q.requiredChoices;
+        document.getElementById("selection-count").textContent = previewSelectionCount(q, selected);
+        document.getElementById("confirm-selection").disabled = !validPreviewChoices(selected, q, true);
     }
     saveCurrentSession();
 }
@@ -128,7 +140,7 @@ function selectPreviewOption(button, index) {
 function confirmPreviewSelection() {
     const q = activeQuestions[currentQuestionIndex];
     if (!usesPreviewControls() || mcqReview || q.userAnswer !== null ||
-        !q.requiredChoices || q.draftChoices?.length !== q.requiredChoices) return;
+        !validPreviewChoices(q.draftChoices, q, true)) return;
     q.userAnswer = q.draftChoices;
     q.draftChoices = [];
     if (gradablePreviewQuestion(q)) document.getElementById("selection-count").textContent += " · Confirmed";
@@ -157,15 +169,17 @@ function lockPreviewOptions(button) {
 }
 
 function validPreviewChoices(choices, question, confirmed) {
-    return !!question.requiredChoices && Array.isArray(choices) &&
-        (confirmed ? choices.length === question.requiredChoices : choices.length <= question.requiredChoices) &&
+    if (!isMultipleAnswer(question) || !Array.isArray(choices)) return false;
+    const count = choices.length;
+    const fixed = question.requiredChoices;
+    return (fixed ? (confirmed ? count === fixed : count <= fixed) : (!confirmed || count > 0)) &&
         new Set(choices).size === choices.length &&
         choices.every(index => Number.isInteger(index) && index >= 0 && index < question.options.length);
 }
 
 function validSavedAnswer(answer, question) {
     if (answer === null) return true;
-    if (usesPreviewControls() && question.requiredChoices) return validPreviewChoices(answer, question, true);
+    if (usesPreviewControls() && isMultipleAnswer(question)) return validPreviewChoices(answer, question, true);
     return Number.isInteger(answer) && answer >= 0 && answer < question.options.length;
 }
 

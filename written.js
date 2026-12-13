@@ -59,7 +59,7 @@ function renderWritten() {
     if (writtenStage === "start") {
         document.getElementById("stats-tracker").innerText = "";
         document.getElementById("progress-fill").style.width = "0%";
-        container.innerHTML = `<div class="start-card"><div class="start-count">Written practice</div><p class="start-text">The timer starts when you press Start.</p><button class="nav-btn start-btn" onclick="beginWritten()">Start</button></div>`;
+        container.innerHTML = `<div class="start-card"><div class="start-count">Written practice</div><p class="start-text">The timer starts when you press Start.</p>${partialPaperNotice(chosenQuiz)}<button class="nav-btn start-btn" onclick="beginWritten()">Start</button></div>`;
         return;
     }
     if (writtenStage === "complete" && !writtenReview) {

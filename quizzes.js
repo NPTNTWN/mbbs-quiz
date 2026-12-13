@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.2.1" };
+const appInfo = { author: "Tawan22", version: "12.3.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -71,6 +71,22 @@ for (const year of [2017, 2018, 2019]) {
     semester: 7, ungradedPractice: true,
   });
 }
+for (const [year, designation, sourceCompleteness] of [
+  [2016, "B"], [2017, "A"], [2018, "B"], [2019, "A"],
+  [2021, "A", { available: 46, total: 56 }],
+]) {
+  const id = "tcm" + year + designation.toLowerCase();
+  quizList.push({
+    subject: "Traditional Chinese Medicine", year: year + " " + designation, title: "TCM " + year + " " + designation, id,
+    file: "year-4/" + id + "-mcq.js", writtenFile: "year-4/" + id + "-written.js",
+    semester: 7, ungradedPractice: true,
+    ...(sourceCompleteness && { sourceCompleteness }),
+  });
+}
+function partialPaperNotice(paper) {
+  const counts = paper.sourceCompleteness;
+  return counts ? `<p class="start-partial">Partial paper · ${counts.available} of ${counts.total} questions available.</p>` : "";
+}
 function visiblePaper(paper) {
   return paper.status !== "preview" || localDevelopment;
 }
@@ -79,8 +95,9 @@ function canPracticePaper(paper) {
 }
 function paperSubject(paper) {
   if (paper.semester === 7) {
-    const course = curriculumCourses.find(c => c.id === 31);
-    return { name: course.englishName, icon: "💊", credit: course.credits };
+    const course = curriculumCourses.find(c => c.year === 4 && c.semester === 1 && c.englishName === paper.subject);
+    const icons = { "Pharmacology II": "💊", "Traditional Chinese Medicine": "☯️" };
+    return { name: paper.subject, icon: icons[paper.subject] || "📘", credit: course?.credits || 0 };
   }
   if (paper.semester !== 5) return subjects.find(s => s.name === paper.subject);
   const course = curriculumCourses.find(c => c.year === 3 && c.semester === 1 && c.englishName === paper.subject);

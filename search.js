@@ -21,9 +21,9 @@
 
     function examinationReference(text) {
         if (subjectNames.has(text)) return { subject: text };
-        const parts = /^(.+?) (\d{4}(?:\s*-\s*\d+)?)(?: q\s*(\d+))?$/.exec(text);
+        const parts = /^(.+?) (\d{4}(?:\s*-\s*\d+| [ab])?)(?: q\s*(\d+))?$/.exec(text);
         if (!parts || !subjectNames.has(parts[1])) return null;
-        return { subject: parts[1], year: parts[2].replace(/\s/g, ""), number: parts[3] };
+        return { subject: parts[1], year: parts[2].replace(/\s*-\s*/g, "-"), number: parts[3] };
     }
 
     function questionNumber(question, index) {
@@ -32,7 +32,7 @@
 
     function matchesReference(item, ref) {
         return normalize(item.paper.subject) === ref.subject &&
-            (ref.year === undefined || String(item.paper.year) === ref.year) &&
+            (ref.year === undefined || normalize(String(item.paper.year)) === ref.year || normalize(String(item.paper.year)).replace(/ [ab]$/, "") === ref.year) &&
             (ref.number === undefined || String(questionNumber(item.question, item.index)) === ref.number);
     }
 
@@ -196,6 +196,7 @@
             const rationale = !correct ? "" : "<strong>" + caption + "</strong> " + formatScientificText(correct, item.paper, question) +
                 (hasMCQExplanation(question) ? "<br><strong>Rationale:</strong> " + formatScientificText(question.explanation, item.paper, question) : "");
             if (question.requiredChoices === 2) append(preview, "p", "Select two answers.", "academic-notice");
+            else if (question.multipleAnswers === true) append(preview, "p", "Select all applicable answers.", "academic-notice");
             if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) append(preview, "p", "Answer key pending.", "academic-notice");
             else answerDetails(preview, rationale, true, question.reviewRecommended);
         } else if (sub) {

@@ -265,6 +265,7 @@ function showFinalScore(container, restored = false) {
                     <div class="start-count">${activeQuestions.length} questions</div>
                     <p class="start-text">The timer starts when you press Start. It pauses automatically if you leave this tab.</p>
                     ${usesPreviewControls() ? "" : `<p class="start-text">${chosenQuiz.provisionalAnswers ? "AI-assisted answers for study reference." : "Some answers are AI-assisted. double-check answers."}</p>`}
+                    ${partialPaperNotice(chosenQuiz)}
                     <button class="nav-btn start-btn" onclick="beginQuiz()">Start</button>
                 </div>`;
         }
