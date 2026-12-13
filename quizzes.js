@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.3.0" };
+const appInfo = { author: "Tawan22", version: "12.4.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -83,6 +83,14 @@ for (const [year, designation, sourceCompleteness] of [
     ...(sourceCompleteness && { sourceCompleteness }),
   });
 }
+for (const year of [2017, 2018, 2019]) {
+  const id = "prevent" + year + "a";
+  quizList.push({
+    subject: "Preventive Medicine", year: year + " A", title: "Preventive Medicine " + year + " A", id,
+    file: "year-4/" + id + "-mcq.js", writtenFile: "year-4/" + id + "-written.js",
+    semester: 7, reviewedStudyAnswers: true, provisionalAnswers: true, scorePreview: true,
+  });
+}
 function partialPaperNotice(paper) {
   const counts = paper.sourceCompleteness;
   return counts ? `<p class="start-partial">Partial paper · ${counts.available} of ${counts.total} questions available.</p>` : "";
@@ -96,7 +104,7 @@ function canPracticePaper(paper) {
 function paperSubject(paper) {
   if (paper.semester === 7) {
     const course = curriculumCourses.find(c => c.year === 4 && c.semester === 1 && c.englishName === paper.subject);
-    const icons = { "Pharmacology II": "💊", "Traditional Chinese Medicine": "☯️" };
+    const icons = { "Pharmacology II": "💊", "Traditional Chinese Medicine": "☯️", "Preventive Medicine": "💉" };
     return { name: paper.subject, icon: icons[paper.subject] || "📘", credit: course?.credits || 0 };
   }
   if (paper.semester !== 5) return subjects.find(s => s.name === paper.subject);

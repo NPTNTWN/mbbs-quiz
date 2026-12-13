@@ -55,6 +55,7 @@ function switchMode(mode) {
         if (pendingMCQ) {
             continueSaved();
         } else if (mcqStage === "start") {
+            buildQuestionMap();
             document.getElementById("timer-row").style.display = "none";
             showStartScreen();
         } else if (mcqStage === "complete") {
