@@ -1,0 +1,109 @@
+.academic {
+    --exam-color: #d9b675;
+    --inset: 16px;
+    color: var(--text);
+    margin-bottom: 16px;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .academic { --exam-color: #a8864f; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .academic { --exam-color: #a8864f; }
+}
+.academic .academic-head, .academic .academic-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    padding: 11px var(--inset);
+}
+.academic .academic-head :is(h2, h3) { margin: 0; font-size: 15px; }
+.academic .academic-head span, .academic small, .academic .academic-dates {
+    color: var(--muted);
+    font-size: 13px;
+}
+.academic.academic-term { margin-bottom: 28px; }
+.academic .academic-bar { display: flex; gap: 4px; margin-inline: var(--inset); }
+.academic .academic-bar i { flex: 1; height: 8px; border-radius: 2px; background: var(--hover); }
+.academic .academic-bar .elapsed { background: color-mix(in srgb, var(--muted) 60%, var(--card)); }
+.academic .academic-bar .exam { background: var(--exam-color); }
+.academic .academic-bar .current { background: var(--accent); }
+.academic .academic-bar .current.exam { outline: 2px solid var(--exam-color); }
+.academic .academic-dates { padding-top: 8px; }
+.academic .academic-dates span::before {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 5px;
+    background: var(--exam-color);
+}
+.academic.academic-term, .academic .academic-row {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.academic-exams h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.academic .academic-row {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 6px 12px;
+    font-variant-numeric: tabular-nums;
+}
+.academic .academic-row + .academic-row { margin-top: 7px; }
+.academic .academic-countdown {
+    display: grid;
+    align-content: center;
+    min-height: 50px;
+    border-radius: 10px;
+    background: var(--hover);
+    text-align: center;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.2;
+    overflow-wrap: normal;
+}
+.academic .academic-countdown b { font-size: 20px; font-weight: 500; line-height: 1.1; }
+.academic .academic-countdown small { color: color-mix(in srgb, currentColor 85%, var(--muted)); font-weight: 400; font-size: 12px; }
+.academic [aria-current] .academic-countdown[data-tone="neutral"] {
+    background: color-mix(in srgb, var(--accent) 8%, var(--card));
+    color: color-mix(in srgb, var(--accent) 48%, var(--text));
+}
+.academic .academic-countdown[data-tone="approaching"] {
+    background: color-mix(in srgb, var(--accent) 14%, var(--card));
+    color: color-mix(in srgb, var(--accent) 50%, var(--text));
+}
+.academic .academic-countdown[data-tone="soon"] { background: var(--warn-bg); color: var(--warn-tx); }
+.academic .academic-countdown[data-tone="imminent"] { background: var(--bad-bg); color: var(--bad-tx); }
+.academic .academic-countdown[data-tone="active"] {
+    background: color-mix(in srgb, #109d93 14%, var(--card));
+    color: color-mix(in srgb, #109d93 46%, var(--text));
+}
+.academic .academic-countdown + div { display: grid; gap: 2px; line-height: 1.25; }
+.academic .academic-row strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.academic .academic-row time { display: block; font-size: 13px; color: color-mix(in srgb, var(--text) 72%, var(--muted)); }
+.academic .academic-meta { font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.academic .academic-format {
+    background: var(--ok-bg);
+    color: var(--ok-tx);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+@media (max-width: 639px) {
+    .academic, .academic.academic-term { --inset: 10px; margin-bottom: 14px; }
+    .academic .academic-head { padding-block: 9px; }
+    .academic .academic-bar { gap: 3px; }
+    .academic .academic-dates { font-size: 12px; padding-block: 7px 9px; }
+    .academic .academic-row { grid-template-columns: 74px minmax(0, 1fr); gap: 8px; padding: 6px 8px; }
+    .academic .academic-row strong { font-size: 15px; }
+    .academic .academic-countdown { font-size: 12px; }
+    .academic .academic-countdown b { font-size: 18px; }
+}

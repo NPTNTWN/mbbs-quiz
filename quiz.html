@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.4.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.4.0">
+    <script src="theme.js?v=12.6.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.6.0">
 </head>
 
 <body>
@@ -29,65 +29,74 @@
             <button type="button" class="mode-btn" id="mode-written" onclick="switchMode('written')" aria-pressed="false">Written</button>
         </div>
 
-        <!-- NEW: amber notice for papers that are not finished -->
-        <div class="progress-notice" id="progress-notice" style="display:none"></div>
-        <p class="academic-notice" id="preview-notice" hidden></p>
+        <div id="practice-content">
+            <!-- NEW: amber notice for papers that are not finished -->
+            <div class="progress-notice" id="progress-notice" style="display:none"></div>
+            <p class="academic-notice" id="preview-notice" hidden></p>
 
-        <!-- TIMER block 1 of 2: delete this block if you did NOT add the timer -->
-        <div class="timer-row" id="timer-row" style="display:none">
-            <span id="timer-display" class="timer-display">⏱ 00:00</span>
-            <div class="timer-actions">
-                <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">Pause</button>
-                <button class="pause-btn" onclick="requestFinish()">Finish</button>
+            <!-- TIMER block 1 of 2: delete this block if you did NOT add the timer -->
+            <div class="timer-row" id="timer-row" style="display:none">
+                <span id="timer-display" class="timer-display">⏱ 00:00</span>
+                <div class="timer-actions">
+                    <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">Pause</button>
+                    <button class="pause-btn" onclick="requestFinish()">Finish</button>
+                </div>
+                <button type="button" id="floating-quiz-header" class="floating-quiz-header" inert>
+                    <span class="floating-quiz-line">
+                        <span class="floating-quiz-icon" aria-hidden="true"></span>
+                        <span class="floating-quiz-subject"></span>
+                        <span class="floating-quiz-year"></span>
+                        <span class="floating-quiz-position"></span>
+                    </span>
+                    <span class="floating-quiz-line floating-quiz-details">
+                        <span class="floating-quiz-mode"></span>
+                        <span class="floating-quiz-score"></span>
+                    </span>
+                </button>
             </div>
-            <button type="button" id="floating-quiz-header" class="floating-quiz-header" inert>
-                <span class="floating-quiz-line">
-                    <span class="floating-quiz-icon" aria-hidden="true"></span>
-                    <span class="floating-quiz-subject"></span>
-                    <span class="floating-quiz-year"></span>
-                    <span class="floating-quiz-position"></span>
-                </span>
-                <span class="floating-quiz-line floating-quiz-details">
-                    <span class="floating-quiz-mode"></span>
-                    <span class="floating-quiz-score"></span>
-                </span>
-            </button>
+
+            <div class="progress-bar-container">
+                <div id="progress-fill" class="progress-bar-fill"></div>
+            </div>
+
+            <div id="question-map" class="question-map"></div>
+
+            <div id="quiz-container"></div>
+
+            <div class="nav-controls">
+                <button id="prev-btn" class="nav-btn" onclick="prevQuestion()">&#8592; Previous</button>
+                <button id="next-btn" class="nav-btn" onclick="nextQuestion()">Next &#8594;</button>
+            </div>
+
+            <div id="mcq-explanation"></div>
+
+            <div id="review-controls" class="review-controls" style="display:none"><button class="nav-btn" onclick="backToResults()">Back to Results</button></div>
         </div>
 
-        <div class="progress-bar-container">
-            <div id="progress-fill" class="progress-bar-fill"></div>
-        </div>
-
-        <div id="question-map" class="question-map"></div>
-
-        <div id="quiz-container"></div>
-
-        <div class="nav-controls">
-            <button id="prev-btn" class="nav-btn" onclick="prevQuestion()">&#8592; Previous</button>
-            <button id="next-btn" class="nav-btn" onclick="nextQuestion()">Next &#8594;</button>
-        </div>
-
-        <div id="mcq-explanation"></div>
-
-        <div id="review-controls" class="review-controls" style="display:none"><button class="nav-btn" onclick="backToResults()">Back to Results</button></div>
+        <section id="reference-panel" class="reference-panel" aria-labelledby="reference-heading" hidden>
+            <h3 id="reference-heading" tabindex="-1"></h3>
+            <p id="reference-description"></p>
+        </section>
 
         <div class="site-footer" id="site-footer"></div>
     </div>
 
     <!-- TIMER block 2 of 2: delete this block if you did NOT add the timer -->
     <div class="pause-overlay" id="pause-overlay" onclick="if (event.target === this) resumeFromBackdrop()">
-        <div class="pause-card" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="practice-dialog-title"></div>
+        <div class="pause-card" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="practice-dialog-title"><div id="pause-content"></div></div>
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="curriculum-data.js?v=12.4.0"></script>
-    <script src="quizzes.js?v=12.4.0"></script>
-    <script src="science-typography.js?v=12.4.0"></script>
-    <script src="preview.js?v=12.4.0"></script>
-    <script src="app.js?v=12.4.0"></script>
-    <script src="written.js?v=12.4.0"></script>
-    <script src="session.js?v=12.4.0"></script>
-    <script src="quiz-header.js?v=12.4.0"></script>
+    <script src="curriculum-data.js?v=12.6.0"></script>
+    <script src="quizzes.js?v=12.6.0"></script>
+    <script src="science-typography.js?v=12.6.0"></script>
+    <script src="preview.js?v=12.6.0"></script>
+    <script src="app.js?v=12.6.0"></script>
+    <script src="written.js?v=12.6.0"></script>
+    <script src="session.js?v=12.6.0"></script>
+    <script src="quiz-header.js?v=12.6.0"></script>
+    <script defer src="reference/config.js?v=12.6.0"></script>
+    <script defer src="reference/reference.js?v=12.6.0"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -101,6 +110,10 @@
                 : "⚠ This paper is still being added: " + have + " questions so far, more coming.";
             box.style.display = "block";
         }
+
+        const referenceAssetsReady = new Promise(resolve => {
+            document.addEventListener("DOMContentLoaded", resolve, { once: true });
+        });
 
         // Read ?set=... from the address, find that quiz, and load its data file
         const quizId = new URLSearchParams(location.search).get("set");
@@ -120,8 +133,15 @@
             }
 
             initializeFloatingHeader(subjectInfo, chosenQuiz.year);
-            if (!chosenQuiz.file && chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile));
+            if (!chosenQuiz.file && chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile), initializeQuizReferences);
             else loadMCQBank();
+        }
+
+        async function initializeQuizReferences(writtenAvailable = false) {
+            await referenceAssetsReady;
+            if (typeof initializeReferenceViews === "function") {
+                initializeReferenceViews(chosenQuiz, writtenAvailable).catch(error => console.warn("Could not initialize quiz references.", error));
+            }
         }
 
         function loadMCQBank() {
@@ -131,7 +151,8 @@
                 showProgressNotice();   // show the notice if needed
                 startQuiz();            // then start the quiz
                 initializeSavedMCQ();
-                if (chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile));
+                if (chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile), initializeQuizReferences);
+                else initializeQuizReferences();
             };
             dataScript.onerror = () => {
                 document.getElementById("quiz-container").innerText = "Could not load " + chosenQuiz.file;

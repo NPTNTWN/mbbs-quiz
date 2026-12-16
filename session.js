@@ -4,21 +4,24 @@ let mcqStage = "start";
 let mcqSession = null;
 let writtenClock = { elapsed: 0, paused: false };
 
-function loadWrittenBank(path) {
+function loadWrittenBank(path, onReady) {
     const script = document.createElement("script");
     script.src = path;
     script.onload = function () {
-        if (typeof writtenQuestionBank !== "undefined" && writtenQuestionBank.length) {
+        const writtenAvailable = typeof writtenQuestionBank !== "undefined" && !!writtenQuestionBank?.length;
+        if (writtenAvailable) {
             if (chosenQuiz.file) document.getElementById("practice-modes").style.display = "flex";
             else practiceMode = "written";
             initializeSavedWritten();
             if (practiceMode === "mcq" && mcqStage === "complete" && !mcqReview) showFinalScore(document.getElementById("quiz-container"), true);
         }
+        if (writtenAvailable || chosenQuiz.file) onReady?.(writtenAvailable);
     };
     script.onerror = function () {
         if (!chosenQuiz.file) document.getElementById("quiz-container").textContent = "Could not load Written practice.";
         // The existing MCQ remains usable if the optional bank cannot load.
         console.warn("Could not load Written practice: " + path);
+        if (chosenQuiz.file) onReady?.(false);
     };
     document.body.appendChild(script);
 }
@@ -58,7 +61,7 @@ function switchMode(mode) {
             buildQuestionMap();
             document.getElementById("timer-row").style.display = "none";
             showStartScreen();
-        } else if (mcqStage === "complete") {
+        } else if (mcqStage === "complete" && !mcqReview) {
             document.getElementById("timer-row").style.display = "none";
             document.getElementById("question-map").style.display = "none";
             document.querySelector(".nav-controls").style.display = "none";
@@ -69,7 +72,7 @@ function switchMode(mode) {
             buildQuestionMap();
             document.getElementById("question-map").style.display = "";
             document.querySelector(".nav-controls").style.display = "";
-            document.getElementById("timer-row").style.display = "flex";
+            document.getElementById("timer-row").style.display = mcqReview ? "none" : "flex";
             loadQuestion();
             if (!mcqReview) restorePracticeTimer();
         }
@@ -276,7 +279,8 @@ function updatePracticeNextButton() {
 function showPracticeOverlay(kind, title, message, primary, primaryAction, secondary, secondaryAction) {
     practiceOverlay = kind;
     const overlay = document.getElementById("pause-overlay");
-    document.getElementById("pause-card").innerHTML =
+    document.getElementById("pause-card").dataset.dialog = kind;
+    document.getElementById("pause-content").innerHTML =
         '<h2 id="practice-dialog-title" class="pause-title">' + title + '</h2>' +
         '<p class="pause-sub">' + message + '</p>' +
         '<div class="practice-dialog-actions">' +

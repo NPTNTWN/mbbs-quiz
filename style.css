@@ -388,6 +388,7 @@ body {
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme: dark; --warn-bg: #3d3010; --warn-tx: #f5d58a; --warn-bd: #6b5518; } }
 
 /* Written Practice */
+#practice-content:not([hidden]) { display: contents; }
 .practice-modes { display: flex; gap: 6px; margin: 14px 0; }
 .mode-btn { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; background: var(--card); color: var(--text); cursor: pointer; }
 .mode-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
@@ -537,3 +538,23 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .floating-quiz-details { color: var(--muted); font-size: 12px; }
 .floating-quiz-score:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .floating-quiz-header { transition: none; } }
+
+/* Narrow homepage only. Keep the existing two-column layout from 640px. */
+@media (max-width: 639px) {
+    body:has(> .container > .home-header) { padding: 16px 12px 36px; }
+    .home-header { margin-bottom: 8px; }
+    .home-tabs { margin-bottom: 12px; }
+    .home-tab { padding-inline: 8px; min-height: 44px; }
+    #mcq-panel .menu-hero { padding: 14px; margin: 0 0 14px; }
+    #mcq-panel .menu-title { font-size: 25px; }
+    #mcq-panel .menu-sub { margin-top: 4px; font-size: 14px; }
+    #menu-stats { gap: 6px; margin-top: 10px; }
+    #menu-stats .stat-chip { font-size: 12px; padding: 3px 8px; text-align: center; }
+    #menu .semester-section + .semester-section { margin-top: 20px; }
+    #menu .semester-section h2 { font-size: 20px; }
+    #menu .semester-count { margin: 3px 0 10px; font-size: 13px; }
+}
+@media (max-width: 520px) {
+    #menu-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #menu-stats .stat-chip { padding-inline: 3px; }
+}

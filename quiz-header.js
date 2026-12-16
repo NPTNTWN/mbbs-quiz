@@ -5,6 +5,7 @@ function initializeFloatingHeader(subject, year) {
 
     const header = document.getElementById("floating-quiz-header");
     const timerRow = header.parentElement;
+    const practiceContent = document.getElementById("practice-content");
     const container = timerRow.closest(".container");
     container.classList.add("floating-quiz-enabled");
     const originalHeader = container.querySelector(".header");
@@ -47,7 +48,7 @@ function initializeFloatingHeader(subject, year) {
         frame = 0;
         const y = Math.max(0, window.scrollY);
         const viewport = window.visualViewport;
-        const eligible = !container.inert && timerRow.style.display === "flex" &&
+        const eligible = !container.inert && !practiceContent.hidden && timerRow.style.display === "flex" &&
             !document.activeElement?.closest(editorSelector) &&
             (viewport?.height ?? window.innerHeight) >= 240 &&
             originalHeader.getBoundingClientRect().bottom <= 0;
@@ -72,13 +73,14 @@ function initializeFloatingHeader(subject, year) {
 
     // These are existing render outputs and state transitions, including restored sessions.
     const observer = new MutationObserver(() => {
-        if (container.inert || timerRow.style.display !== "flex") setVisible(false);
+        if (container.inert || practiceContent.hidden || timerRow.style.display !== "flex") setVisible(false);
         if (visible) syncHeader();
         scheduleVisibilityUpdate();
     });
     observer.observe(tracker, { childList: true });
     observer.observe(timerRow, { attributes: true, attributeFilter: ["style"] });
     observer.observe(container, { attributes: true, attributeFilter: ["inert"] });
+    observer.observe(practiceContent, { attributes: true, attributeFilter: ["hidden"] });
     window.addEventListener("scroll", scheduleVisibilityUpdate, { passive: true });
     window.addEventListener("resize", scheduleVisibilityUpdate);
     window.visualViewport?.addEventListener("resize", scheduleVisibilityUpdate);
