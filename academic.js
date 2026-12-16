@@ -101,38 +101,77 @@
         return box;
     }
 
-    function renderExams(rows) {
+    // Keep state on each live disclosure. When a schedule changes, match by
+    // exam identity within its semester, never by position or countdown.
+    function renderExams(rows, previous) {
+        const old = new Map();
+        for (const row of previous?.querySelectorAll(".academic-row") || []) {
+            old.set(row.dataset.exam, row);
+        }
         const box = element("section", "", "academic academic-exams");
         const months = [...new Set(rows.map(r => label(r.date, { month: "long", year: "numeric" })))];
         box.append(element("h3", "Upcoming Exams — " + months.join(" · ")));
         rows.forEach((exam, i) => {
+            const key = JSON.stringify([exam.date, exam.start, exam.code, exam.subject]);
+            const prior = old.get(key);
             const row = element("div", "", "academic-row");
+            row.dataset.exam = key;
             const countdown = element("div", "", "academic-countdown");
             countdown.dataset.tone = exam.tone;
             if (exam.days > 1) {
                 countdown.append(element("b", exam.days), element("small", "days left"));
             } else {
+                box.classList.add("has-status");
                 countdown.textContent = exam.status;
             }
             if (i === 0) row.setAttribute("aria-current", "true");
+            const id = "exam-" + (++nextId);
+            countdown.id = id + "-count";
             const details = element("div");
-            const date = element("time", label(exam.date, { weekday: "short", month: "short", day: "numeric" })
-                + " · " + exam.start + "–" + exam.end);
+            const title = element("strong");
+            const toggle = element("button", clean(exam.displayName) || exam.subject, "academic-toggle");
+            toggle.type = "button";
+            // A pointer press on an already focused button can retain :focus-visible.
+            const clearPointer = () => toggle.classList.remove("pointer-focus");
+            toggle.addEventListener("pointerdown", event => {
+                if (event.button === 0) toggle.classList.add("pointer-focus");
+            });
+            toggle.addEventListener("keydown", clearPointer);
+            toggle.addEventListener("blur", clearPointer);
+            title.append(toggle);
+            const date = element("time", label(exam.date, { weekday: "short", month: "short", day: "numeric" }));
             date.dateTime = exam.date;
-            date.setAttribute("aria-label", label(exam.date, { dateStyle: "full" })
-                + ", " + exam.start + " to " + exam.end + " Beijing time");
-            details.append(element("strong", clean(exam.displayName) || exam.subject), date);
-            const room = clean(exam.room), format = clean(exam.format);
-            if (room || format) {
-                const meta = element("small", room, "academic-meta");
-                if (format) meta.append(element("span", format, "academic-format"));
-                details.append(meta);
+            date.setAttribute("aria-label", label(exam.date, { dateStyle: "full" }));
+            date.id = id + "-date";
+            const hours = element("span", " · " + exam.start + "–" + exam.end);
+            hours.id = id + "-hours";
+            const when = element("span", "", "academic-when");
+            when.append(date, hours);
+            const extra = element("span", "", "academic-extra");
+            extra.id = id + "-extra";
+            const meta = element("small", clean(exam.room), "academic-meta");
+            if (clean(exam.format)) meta.append(element("span", clean(exam.format), "academic-format"));
+            extra.append(meta);
+            toggle.setAttribute("aria-controls", hours.id + " " + extra.id);
+            function expand(open) {
+                toggle.setAttribute("aria-expanded", String(open));
+                row.classList.toggle("is-open", open);
+                hours.hidden = !open;
+                extra.setAttribute("aria-hidden", String(!open));
+                const description = [countdown.id, date.id];
+                if (open) description.push(hours.id, extra.id);
+                toggle.setAttribute("aria-describedby", description.join(" "));
             }
+            expand(prior?.classList.contains("is-open") || false);
+            toggle.addEventListener("click", () => expand(hours.hidden));
+            details.append(title, when, extra);
             row.append(countdown, details);
             box.append(row);
         });
         return box;
     }
+
+    let nextId = 0;
 
     const anchors = document.querySelectorAll("#academic-progress, template[data-academic]");
     const mounted = new Map();
@@ -147,11 +186,21 @@
             const previous = mounted.get(anchor);
             const signature = JSON.stringify(value);
             if (signature === previous?.signature) continue;
+            const focusKey = previous?.node.contains(document.activeElement)
+                ? document.activeElement.closest(".academic-row")?.dataset.exam : null;
+            const pointerFocus = focusKey && document.activeElement.classList.contains("pointer-focus");
             previous?.node.remove();
             mounted.delete(anchor);
             if (!value) continue;
-            const node = key ? renderExams(value) : renderTerm(value);
+            const node = key ? renderExams(value, previous?.node) : renderTerm(value);
             anchor.after(node);
+            if (focusKey) {
+                const match = Array.from(node.querySelectorAll(".academic-row"))
+                    .find(row => row.dataset.exam === focusKey);
+                const button = (match || node).querySelector("button");
+                if (pointerFocus) button.classList.add("pointer-focus");
+                button.focus({ preventScroll: true });
+            }
             mounted.set(anchor, { node, signature });
         }
         timer = setTimeout(refresh, 60000 - Date.now() % 60000);
