@@ -4,6 +4,7 @@ const referenceConfig = {
     enabled: { analysis: true, lectures: true },
     subjects: {
         "Forensic Medicine": {
+            analysis: { enabled: true, highYieldRanking: true, rankingFile: "reference/analysis/forensic-medicine.js" },
             lectures: { enabled: true, dataFile: "reference/lectures/forensic-medicine.js" },
         },
         "Surgery II": {

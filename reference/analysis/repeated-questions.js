@@ -1,12 +1,11 @@
-// The shared reference loader evaluates this factory only in private development.
 document.currentScript.referenceData = function buildRepeatedQuestions(data, setPressed, navState) {
-    if (data?.subject !== "Surgery II" || data.revision !== 1 || data.status !== "complete" ||
+    if (data?.subject !== "Surgery II" || data.revision !== 2 || data.status !== "complete" ||
         !Array.isArray(data.groups) || !Array.isArray(data.papers) || !data.papers.length) return null;
     const papers = new Map();
     for (const p of data.papers) {
-        if (!p || !Number.isInteger(p.year) || p.year < 1900 || p.year > 2100 ||
-            typeof p.active !== "boolean" || papers.has(p.year)) return null;
-        papers.set(p.year, p);
+        if (!p || typeof p.id !== "string" || !p.id.trim() || typeof p.label !== "string" || !p.label.trim() ||
+            typeof p.active !== "boolean" || papers.has(p.id)) return null;
+        papers.set(p.id, p);
     }
     const ids = new Set();
     for (const g of data.groups) {
@@ -15,19 +14,20 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         ids.add(g.id);
         const locators = new Set();
         for (const r of g.refs) {
-            if (!r || !papers.has(r.year) || !Number.isInteger(r.page) || r.page < 1 ||
+            if (!r || !papers.has(r.paperId) ||
                 (r.scope != null && typeof r.scope !== "string") ||
                 (r.variant != null && (typeof r.variant !== "string" || !r.variant.trim()))) return null;
             if (r.type === "MCQ") {
-                if (!Number.isInteger(r.locator) || r.locator < 1 || r.locator > 40) return null;
+                if (!(Number.isInteger(r.locator) && r.locator >= 1 && r.locator <= 40) &&
+                    !(r.paperId === "surg2015b" && ["36(a)", "36(b)"].includes(r.locator))) return null;
             } else if (r.type !== "Written" || typeof r.locator !== "string" || !/^(short|long|case)-[1-9]\d*$/.test(r.locator)) return null;
-            const key = [r.year, r.type, r.locator].join("/");
+            const key = [r.paperId, r.type, r.locator].join("/");
             if (locators.has(key)) return null;
             locators.add(key);
         }
-        if (years(g.refs).size < 2) return null;
+        if (paperIds(g.refs).size < 2) return null;
     }
-    function years(refs) { return new Set(refs.map(r => r.year)); }
+    function paperIds(refs) { return new Set(refs.map(r => r.paperId)); }
     function add(parent, tag, text) {
         const el = document.createElement(tag);
         if (text !== undefined) el.textContent = text;
@@ -79,30 +79,45 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         list.replaceChildren();
         const visible = data.groups.map(group => {
             const refs = group.refs.filter(r => type === "All" || r.type === type);
-            return {group, refs, count: years(refs).size};
+            return {group, refs, count: paperIds(refs).size};
         }).filter(item => item.count);
         visible.sort((a,b) => b.count - a.count || a.group.id.localeCompare(b.group.id, "en"));
         for (const {group, refs, count} of visible) {
             const details = add(list, "details");
             const summary = add(details, "summary");
             add(summary, "strong", group.title);
-            const active = years(refs.filter(r => papers.get(r.year).active)).size;
-            const suffix = type === "All" ? "" : " in " + type + " / " + years(group.refs).size + " overall";
+            const active = paperIds(refs.filter(r => papers.get(r.paperId).active)).size;
+            const suffix = type === "All" ? "" : " in " + type + " / " + paperIds(group.refs).size + " overall";
             add(summary, "small", count + (count === 1 ? " paper" : " papers") + suffix + " \u00b7 " + active + " in Neptewne");
-            const reused = [...years(refs)].filter(year => refs.filter(r => r.year === year).length > 1);
+            const reused = [...paperIds(refs)].filter(id => refs.filter(r => r.paperId === id).length > 1)
+                .map(id => papers.get(id).label);
             if (reused.length) add(details, "p", "Within-paper reuse: " + reused.join(", "));
             const items = add(details, "ul");
             for (const r of refs) {
                 const label = r.type === "MCQ" ? "Q" + r.locator : r.locator.replace("-", " ");
-                const availability = papers.get(r.year).active ? "In Neptewne" : "External source only";
-                const match = r.variant ? "Exact variant " + r.variant : "Equivalent intent";
-                add(items, "li", r.year + " " + r.type + " " + label + " \u00b7 " + availability +
-                    " \u00b7 " + match + (r.scope ? " (" + r.scope + ")" : "") + " \u00b7 p. " + r.page);
+                const availability = papers.get(r.paperId).active ? "" : " · External";
+                const match = r.variant ? "Exact " + r.variant : "Equivalent";
+                add(items, "li", papers.get(r.paperId).label + " · " + r.type + " · " + label +
+                    " · " + match + availability + (r.scope ? " (" + r.scope + ")" : ""));
             }
         }
         if (!visible.length) add(list, "p", "No references for this question type.");
     }
-    add(region, "small", "Page references: SURGERY II FINAL COMBINED.pdf");
+    const guide = add(region, "details");
+    add(guide, "summary", "About these labels");
+    const definitions = add(guide, "dl");
+    definitions.className = "repeat-glossary";
+    for (const [term, description] of [
+        ["Exact", "The question and its answer choices match apart from minor formatting."],
+        ["Exact A/B variants", "Matching versions within a group. These letters are unrelated to examination form letters."],
+        ["Equivalent", "Questions have the same examination intent despite differences in wording or details."],
+        ["External", "A source paper unavailable for practice in Neptewne."],
+        ["Within-paper reuse", "An intent appears more than once in the same paper."],
+        ["Paper counts", "Each distinct paper counts once, even with multiple references. Filter counts use only the selected question type."]
+    ]) {
+        add(definitions, "dt", term);
+        add(definitions, "dd", description);
+    }
     render(["MCQ", "Written"].includes(navState.state.repeatFilter) ? navState.state.repeatFilter : "All");
     return compose;
 };

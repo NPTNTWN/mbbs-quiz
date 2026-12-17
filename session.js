@@ -137,9 +137,60 @@ function previousPreviewBank(bank, signature) {
     });
     return bankSignature(prior) === signature ? prior : null;
 }
+const priorReleaseBanks = {
+    "intmed2016:written": {"prior":["written-v1:371d68b6:2959","8d91e2c3:3690"],"target":"written-v1:371d68b6:2959"},
+    "intmed2017:written": {"prior":["written-v1:54a1f464:3529","578548cb:4306"],"target":"written-v1:54a1f464:3529"},
+    "intmed2018:mcq": {"prior":["a8e9c823:32822"],"target":"6827fad0:32796"},
+    "intmed2018:written": {"prior":["written-v1:80334453:5454","3a60a252:6195"],"target":"written-v1:80334453:5454"},
+    "surg2016:mcq": {"prior":["7a657b8:47453"],"target":"caf3cfb1:45688"},
+    "surg2016:written": {"prior":["written-v1:96f811bd:2325","a0ed2f29:2849"],"target":"written-v1:96f811bd:2325"},
+    "surg2017:mcq": {"prior":["c83f8e44:44240"],"target":"70150283:42442"},
+    "surg2017:written": {"prior":["written-v1:d69e34a0:2367","8aba7a68:2847"],"target":"written-v1:d69e34a0:2367"},
+    "surg2018:mcq": {"prior":["ec39a1ea:46934"],"target":"b3c61f3:45016"},
+    "surg2018:written": {"prior":["written-v1:22a3262f:2375","7456da3a:2924"],"target":"written-v1:22a3262f:2375"},
+    "gyob2016:mcq": {"prior":["9dfcd9a4:24889"],"target":"696259ee:24924","options":{"index":21,"map":[0,3,4]}},
+    "gyob2016:written": {"prior":["written-v1:e8ff91fb:3421","37d142c5:4096"],"target":"written-v1:e8ff91fb:3421"},
+    "gyob2017:written": {"prior":["written-v1:566858a3:3556","6e175407:4261"],"target":"written-v1:566858a3:3556"},
+    "gyob2018:written": {"prior":["written-v1:8d127178:3106","d7db74cb:3799"],"target":"written-v1:8d127178:3106"},
+    "frsc2015:written": {"prior":["written-v1:edf26b56:2807","7aa57992:3783"],"target":"written-v1:edf26b56:2807"},
+    "frsc2016:written": {"prior":["written-v1:8e126f9:3270","dfc59f49:4326"],"target":"written-v1:8e126f9:3270"},
+    "frsc2017:written": {"prior":["written-v1:e4a006da:5861","caeb641a:7392"],"target":"written-v1:82f82e57:5848"},
+    "frsc2018:written": {"prior":["written-v1:e65e977f:5468","a5c07d73:6836"],"target":"written-v1:dafc7e61:5470"},
+    "frsc2021:written": {"prior":["written-v1:ce5d29b1:5637","55acc6e1:7098"],"target":"written-v1:58120a6b:5629"},
+    "immuno2022-1:written": {"prior":["written-v1:a77d09a7:2437","9b160526:3273"],"target":"written-v1:a77d09a7:2437"},
+    "immuno2022-2:written": {"prior":["written-v1:6f5976c:2347","90041df6:3183"],"target":"written-v1:6f5976c:2347"},
+    "physio2022:written": {"prior":["written-v1:7e1d5509:1772","e6a3f981:2228"],"target":"written-v1:7e1d5509:1772"},
+    "physio2023:written": {"prior":["written-v1:6b9e0ec0:1346","8ad62010:1802"],"target":"written-v1:6b9e0ec0:1346"},
+    "micro2022:written": {"prior":["written-v1:9660f22f:2380","932dcfff:3249"],"target":"written-v1:9660f22f:2380"},
+    "micro2023:written": {"prior":["written-v1:aa13ad63:2210","7b66b53e:3079"],"target":"written-v1:aa13ad63:2210"},
+    "molbio2019:written": {"prior":["written-v1:70e5482e:2397","a7ccebd4:3198"],"target":"written-v1:70e5482e:2397"},
+    "molbio2022:written": {"prior":["written-v1:7d4bd1d5:1884","924fe55f:2685"],"target":"written-v1:7d4bd1d5:1884"},
+    "pharma2017:written": {"prior":["written-v1:cca66f70:4191","a6737c9e:4321"],"target":"written-v1:263e5604:4192"},
+    "pharma2018:written": {"prior":["written-v1:bb59eb83:4337","5216acbf:4469"],"target":"written-v1:bb59eb83:4337"},
+    "pharma2019:written": {"prior":["written-v1:b3b7ff26:4063","bc23382e:4231"],"target":"written-v1:b3b7ff26:4063"},
+};
+
+function migrateReleaseSession(mode, bank, saved) {
+    if (saved?.schema !== SESSION_SCHEMA) return;
+    const migration = priorReleaseBanks[chosenQuiz.id + ":" + mode];
+    if (!migration?.prior.includes(saved.bank)) return;
+    const signature = mode === "mcq" ? bankSignature(bank) : writtenBankSignature(bank);
+    if (signature !== migration.target) return;
+    if (migration.options) {
+        const {index, map} = migration.options;
+        if (!Array.isArray(saved.answers)) return;
+        const answer = saved.answers[index];
+        if (answer !== null) {
+            if (!Number.isInteger(answer) || map[answer] === undefined) return;
+            saved.answers[index] = map[answer];
+        }
+    }
+    saved.bank = signature;
+}
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
+        migrateReleaseSession(mode, bank, value);
         const previous = mode === "mcq" && value && previousPreviewBank(bank, value.bank);
         if (!value || value.schema !== SESSION_SCHEMA || (!previous && !matchesSessionBank(mode, bank, value.bank)) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
@@ -147,7 +198,6 @@ function readSession(mode, bank) {
             typeof value.paused !== "boolean") return null;
         if (mode === "mcq") {
             const mixed = mixedPractice(bank);
-            // Dev.8 used this bank ungraded; dev.9 used it in mixed mode.
             const previousMixed = previous && chosenQuiz.id === "micro2023" &&
                 value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
             if (value.scoreMode !== (previousMixed || (mixed && !previous) ? "mixed" : undefined)) return null;

@@ -1,6 +1,3 @@
-// FORENSIC FINAL COMBINED.pdf, PDF pp. 6–10. Suggested AI-assisted keys for study reference; academic verification pending.
-// I Single-choice questions
-// Please choose the best answer and write it on the line (30 points)
 const myQuestionBank = [
     {"id":"frsc2016-mcq-1","question":"1. Deep wounds produced by the pointed end of a weapon or an object, entering the body are called ( )","options":["A. incised wounds","B. chop wounds","C. stab wounds","D. laceration"],"answerIndex":2,"explanation":"Stab wounds are deep penetrating injuries produced by pointed objects.","answerStatus":"provisional"},
     {"id":"frsc2016-mcq-2","question":"2. Which feature can not be seen in the exit of gunshot wounds ( )","options":["A. tissue hole","B. fracture","C. bleeding","D. burning or smoke corona"],"answerIndex":3,"explanation":"Burning and smoke deposition are generally entrance-associated findings.","answerStatus":"provisional"},
@@ -31,5 +28,5 @@ const myQuestionBank = [
     {"id":"frsc2016-mcq-27","question":"27. The result of PSA Test is positive in a biological material, that means the material is ( )","options":["A. Bloodstain","B. Muscle","C. Semen stain","D. Saliva stain"],"answerIndex":2,"explanation":"PSA supports seminal-fluid identification, subject to test limitations.","answerStatus":"provisional"},
     {"id":"frsc2016-mcq-28","question":"28. DNA is a double strands with different bases, and they are complementary. A is match with ( )","options":["A. A","B. T","C. G","D. U"],"answerIndex":1,"explanation":"Adenine pairs with thymine.","answerStatus":"provisional"},
     {"id":"frsc2016-mcq-29","question":"29. Indication of presence of blood stain in Benzidine test is ( )","options":["A. red colour","B. Green color","C. Blue color","D. Colorlessness"],"answerIndex":2,"explanation":"Benzidine historically produces a blue or blue-green reaction.","answerStatus":"provisional","reviewRecommended":true},
-    {"id":"frsc2016-mcq-30","question":"30. ( ) genetic marker can help us in tracing Maternal inheritance.","options":["A. STR","B. Mitochondrion DNA","C. HLA","D. SNP"],"answerIndex":1,"explanation":"Mitochondrial DNA is predominantly maternally inherited.","answerStatus":"provisional"},
+    {"id":"frsc2016-mcq-30","question":"30. ( ) genetic marker can help us in tracing Maternal inheritance.","options":["A. STR","B. Mitochondrion DNA","C. HLA","D. SNP"],"answerIndex":1,"explanation":"Mitochondrial DNA is predominantly maternally inherited.","answerStatus":"provisional"}
 ];

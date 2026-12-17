@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { author: "Tawan22", version: "12.7.0" };
+const appInfo = { version: "12.8.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -22,7 +22,7 @@ function releaseAsset(path) {
   return url.href;
 }
 function footerText() {
-  return "Made by " + appInfo.author + " · Version " + appInfo.version;
+  return "Neptewne · Version " + appInfo.version;
 }
 
 // This is the only place you will edit when you add a new quiz
@@ -34,13 +34,20 @@ const quizList = [
   { subject: "Surgery II",           year: 2016, title: "Surgery II 2016", id: "surg2016",   file: "year-5/surgmcq2016.js", writtenFile: "year-5/surgwritten2016.js" },
   { subject: "Surgery II",           year: 2017, title: "Surgery II 2017", id: "surg2017",   file: "year-5/surgmcq2017.js", writtenFile: "year-5/surgwritten2017.js" },
   { subject: "Surgery II",           year: 2018, title: "Surgery II 2018", id: "surg2018",   file: "year-5/surgmcq2018.js", writtenFile: "year-5/surgwritten2018.js" },
+  { subject: "Surgery II", year: "2015 B", title: "Surgery II 2015 B", id: "surg2015b", file: "year-5/surgmcq2015b.js", writtenFile: "year-5/surgwritten2015b.js", ungradedPractice: true },
+  { subject: "Surgery II", year: "2020 A", title: "Surgery II 2020 A", id: "surg2020a", file: "year-5/surgmcq2020a.js", writtenFile: "year-5/surgwritten2020a.js", ungradedPractice: true },
+  { subject: "Surgery II", year: "2021 A", title: "Surgery II 2021 A", id: "surg2021a", file: "year-5/surgmcq2021a.js", writtenFile: "year-5/surgwritten2021a.js", ungradedPractice: true },
   { subject: "Obstetrics & Gynecology", year: 2016, title: "Gyne & Obs 2016", id: "gyob2016", file: "year-5/gyobmcq2016.js", writtenFile: "year-5/gyobwritten2016.js" },
   { subject: "Obstetrics & Gynecology", year: 2017, title: "Gyne & Obs 2017", id: "gyob2017", file: "year-5/gyobmcq2017.js", writtenFile: "year-5/gyobwritten2017.js" },
   { subject: "Obstetrics & Gynecology", year: 2018, title: "Gyne & Obs 2018", id: "gyob2018", file: "year-5/gyobmcq2018.js", writtenFile: "year-5/gyobwritten2018.js" },
+  { subject: "Obstetrics & Gynecology", year: "2020 A", title: "Gyne & Obs 2020 A", id: "gyob2020a", file: "year-5/gyobmcq2020a.js", writtenFile: "year-5/gyobwritten2020a.js", ungradedPractice: true },
+  { subject: "Obstetrics & Gynecology", year: "2021 A", title: "Gyne & Obs 2021 A", id: "gyob2021a", file: "year-5/gyobmcq2021a.js", writtenFile: "year-5/gyobwritten2021a.js", ungradedPractice: true },
   { subject: "Forensic Medicine", year: 2015, title: "Forensic Med 2015", id: "frsc2015", file: "year-5/frscmcq2015.js", writtenFile: "year-5/frscwritten2015.js", provisionalAnswers: true, total: 30 },
   { subject: "Forensic Medicine", year: 2016, title: "Forensic Med 2016", id: "frsc2016", file: "year-5/frscmcq2016.js", writtenFile: "year-5/frscwritten2016.js", provisionalAnswers: true, total: 30 },
   { subject: "Forensic Medicine", year: 2017, title: "Forensic Med 2017", id: "frsc2017", writtenFile: "year-5/frscwritten2017.js" },
   { subject: "Forensic Medicine", year: 2018, title: "Forensic Med 2018", id: "frsc2018", writtenFile: "year-5/frscwritten2018.js" },
+  { subject: "Forensic Medicine", year: "2020 A", title: "Forensic Med 2020 A", id: "frsc2020a", writtenFile: "year-5/frscwritten2020a.js" },
+  { subject: "Forensic Medicine", year: "2020 B", title: "Forensic Med 2020 B", id: "frsc2020b", writtenFile: "year-5/frscwritten2020b.js" },
   { subject: "Forensic Medicine", year: 2021, title: "Forensic Med 2021", id: "frsc2021", writtenFile: "year-5/frscwritten2021.js" },
 ];
 

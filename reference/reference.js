@@ -9,14 +9,14 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
         const settings = subjectConfig?.[key];
         if (referenceConfig?.enabled?.[key] !== true || settings?.enabled !== true) return null;
         if (key === "analysis") {
-            if (paper.subject !== "Surgery II") return null;
-            const useRepeats = settings.repeatedQuestions === true && typeof settings.repeatsFile === "string";
+            const surgery = paper.subject === "Surgery II";
+            const useRepeats = surgery && settings.repeatedQuestions === true && typeof settings.repeatsFile === "string";
             const [ranking, factory, data] = await Promise.all([
-                settings.highYieldRanking === true && loadReferenceData("reference/analysis/surgery-ii.js"),
+                settings.highYieldRanking === true && loadReferenceData(surgery ? "reference/analysis/surgery-ii.js" : settings.rankingFile),
                 useRepeats && loadReferenceData("reference/analysis/repeated-questions.js"),
                 useRepeats && loadReferenceData(settings.repeatsFile)
             ]);
-            const ranked = validRanking(ranking) ? buildRanking(ranking.groups) : null;
+            const ranked = validRanking(ranking, surgery) ? buildRanking(ranking, surgery) : null;
             const compose = typeof factory === "function" && factory(data, setPressed, navState);
             const content = compose ? compose(ranked) : ranked;
             if (content && (!compose || !ranked)) navState.state.module = ranked ? "ranking" : "repeats";
@@ -197,8 +197,10 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
         });
     }
 
-    function validRanking(data) {
-        if (data?.revision !== 1 || !Array.isArray(data.groups) || data.groups.length !== 28) return false;
+    function validRanking(data, surgery) {
+        const chapterCount = surgery ? 27 : 13;
+        if (data?.revision !== (surgery ? 2 : 1) || !Array.isArray(data.groups) || data.groups.length !== (surgery ? 29 : 14)) return false;
+        if (typeof data.coverage !== "string" || !data.coverage.trim() || typeof data.methodology !== "string" || !data.methodology.trim()) return false;
         const numbers = new Set(), ids = new Set();
         let mcq = 0, written = 0;
         for (const row of data.groups) {
@@ -207,21 +209,23 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
                 !Number.isSafeInteger(row.written) || row.written < 0) return false;
             const first = row.chapters[0];
             if (first === undefined) {
-                if (!["oncology", "uncertain-tumor"].includes(row.id)) return false;
-            } else if (row.id !== "ch" + first || (first === 10
+                if (!(surgery ? ["oncology", "uncertain-tumor", "unclassified"] : ["unclassified"]).includes(row.id)) return false;
+            } else if (row.id !== "ch" + first || (surgery && first === 10
                 ? row.chapters.length !== 2 || row.chapters[1] !== 11 : row.chapters.length !== 1)) return false;
             ids.add(row.id);
             for (const n of row.chapters) {
-                if (!Number.isInteger(n) || n < 1 || n > 27 || numbers.has(n)) return false;
+                if (!Number.isInteger(n) || n < 1 || n > chapterCount || numbers.has(n)) return false;
                 numbers.add(n);
             }
             mcq += row.mcq;
             written += row.written;
         }
-        return numbers.size === 27 && ids.has("ch10") && mcq === 120 && written === 180;
+        return numbers.size === chapterCount && (surgery
+            ? ids.has("ch10") && mcq === 240 && written === 360
+            : mcq === 60 && written === 640);
     }
 
-    function buildRanking(groups) {
+    function buildRanking({groups, coverage: sourceCoverage, methodology}, surgery) {
         const region = document.createElement("div");
         region.className = "surgery-ranking";
         region.hidden = true;
@@ -236,7 +240,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             add(details, "summary", label);
             return details;
         }
-        add(region, "p", "3 complete papers \u00b7 2016\u20132018").className = "ranking-source";
+        add(region, "p", sourceCoverage).className = "ranking-source";
         const controls = add(region, "div");
         controls.setAttribute("role", "group");
         controls.setAttribute("aria-label", "Ranking filter");
@@ -251,11 +255,15 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
         stat("Total lectures").textContent = groups.reduce((n,g) => n + g.chapters.length, 0);
         add(region, "h4", "Chapter ranking");
         const list = add(region, "ol");
-        const zeros = add(disclosure("Zero-mark chapters"), "ol");
-        const unmatched = add(disclosure("Unclassified questions"), "ol");
-        add(disclosure("Methodology"), "p", "EIS revision 01 weights the complete 2016\u20132018 papers by marks. Partial 2015 and 2020 papers contribute no weight. The 12- and 13-mark essay allocations in 2015\u20132016 were inferred from order. Some clinical mappings are provisional. Liver chapters 10\u201311 share one weight. Unclassified marks stay in the denominator. Only the 27 numbered lectures are identified. The longest bar marks the highest weight in this filter. Percentages show shares of all historical marks in the filter.");
+        const zeroSection = disclosure("Zero-mark chapters");
+        const zeros = add(zeroSection, "ol");
+        const unmatched = add(region, "div");
+        unmatched.className = "ranking-unclassified";
+        add(disclosure("Methodology"), "p", methodology);
+        const methodologyPanel = region.lastElementChild;
+        add(methodologyPanel, "p", "The longest bar marks the highest weight in this filter. Percentages show shares of all historical marks in the filter.");
         add(region, "p", "Historical weights are not predictions of future examinations.").className = "ranking-caption";
-        const totals = { Overall: 300, MCQ: 120, Written: 180 };
+        const totals = surgery ? { Overall: 600, MCQ: 240, Written: 360 } : { Overall: 700, MCQ: 60, Written: 640 };
         for (const metric of Object.keys(totals)) {
             const button = add(controls, "button", metric);
             button.type = "button";
@@ -271,8 +279,15 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             historical.textContent = totals[metric];
             coverage.textContent = share(mapped.slice(0, 6).reduce((n,g) => n + marks(g), 0));
             for (const section of [list, zeros, unmatched]) section.replaceChildren();
-            for (const group of sorted) {
-                const section = !group.chapters.length ? unmatched : marks(group) ? list : zeros;
+            zeroSection.hidden = !mapped.some(group => marks(group) === 0);
+            const unclassified = sorted.filter(group => !group.chapters.length && marks(group) > 0);
+            unmatched.hidden = !unclassified.length;
+            for (const group of unclassified) {
+                const row = add(unmatched, "p");
+                row.textContent = group.title + " · " + share(marks(group)) + " · " + marks(group) + (marks(group) === 1 ? " mark" : " marks");
+            }
+            for (const group of mapped) {
+                const section = marks(group) ? list : zeros;
                 const row = add(section, "li");
                 add(row, "span", group.chapters.map(n => String(n).padStart(2, "0")).join("\u2013") || "\u2014");
                 add(row, "span", group.title);

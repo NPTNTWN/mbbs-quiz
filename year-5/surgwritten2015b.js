@@ -1,0 +1,8 @@
+const writtenQuestionBank = [
+    {"id":"surg2015b-short-1","type":"question","section":"Part II: Short Notes (7 Points Each, 14 Points Total)","number":"1","marks":7,"question":"Clinical feature of peptic ulcers","answer":""},
+    {"id":"surg2015b-short-2","type":"question","section":"Part II: Short Notes (7 Points Each, 14 Points Total)","number":"2","marks":7,"question":"What are the clinical manifestations of primary liver cancer?","answer":""},
+    {"id":"surg2015b-long-1","type":"question","section":"Part III: Long Notes (8 Points Each, 16 Points Total)","number":"1","marks":8,"question":"Indication of common bile duct exploration","answer":""},
+    {"id":"surg2015b-long-2","type":"question","section":"Part III: Long Notes (8 Points Each, 16 Points Total)","number":"2","marks":8,"question":"What is the Point System of Spine Trauma Study Group Thoracolumbar Injury Classification and Severity Scale (TLICS)?","answer":""},
+    {"id":"surg2015b-case-1","type":"case","section":"Part IV: Case Analysis (15 Points Each, 30 Points Total)","number":"1","marks":15,"question":"A 28-year-old woman who presents with a 6-month history of a left breast lump. On examination you detect a 2cm firm, painless lump with a well defined margin which feels quite mobile within the surrounding breast tissue. What is the most likely diagnosis and what is treatment.","answer":""},
+    {"id":"surg2015b-case-2","type":"case","section":"Part IV: Case Analysis (15 Points Each, 30 Points Total)","number":"2","marks":15,"question":"What are the clinical treatment principles of massive hemorrhage of upper gastrointestinal tract?","answer":""}
+];
