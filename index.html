@@ -5,9 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.8.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.8.0">
-    <link rel="stylesheet" href="academic.css?v=12.8.0">
+    <script src="theme.js?v=12.9.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.9.0">
+    <link rel="stylesheet" href="academic.css?v=12.9.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -64,10 +64,10 @@
 
     </div>
 
-    <script src="curriculum-data.js?v=12.8.0"></script>
-    <script src="quizzes.js?v=12.8.0"></script>
-    <script src="science-typography.js?v=12.8.0"></script>
-    <script src="search.js?v=12.8.0" defer></script>
+    <script src="curriculum-data.js?v=12.9.0"></script>
+    <script src="quizzes.js?v=12.9.0"></script>
+    <script src="science-typography.js?v=12.9.0"></script>
+    <script src="search.js?v=12.9.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -113,7 +113,7 @@
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
-            const pendingText = showPendingKey ? '<span class="chip-availability">MCQ key pending</span>' : "";
+            const pendingText = showPendingKey ? '<span class="chip-availability">Ungraded</span>' : "";
             return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${partial}${pendingText}${bestText}</a>`;
         }
 
@@ -132,7 +132,12 @@
         }
 
         function subjectCard(s, all, maxCredit) {
-            all.sort((a, b) => String(b.year).localeCompare(String(a.year)));
+            all.sort((a, b) => {
+                const parse = year => /^(\d+)(?:\s+([A-Za-z]))?/.exec(String(year)) || [];
+                const left = parse(a.year), right = parse(b.year);
+                return (Number(right[1]) || 0) - (Number(left[1]) || 0) ||
+                    (left[2] || "").localeCompare(right[2] || "");
+            });
             const ready = all.filter(q => !q.status);
             const progress = all.filter(q => q.status === "progress");
             const soon = all.filter(q => q.status === "soon");
@@ -142,20 +147,18 @@
             const weight = s.credit > 0 ? (s.credit / maxCredit) * 100 : 0;
 
             const rows = [
-                { list: ready,    label: "",            cls: "" },
+                { list: all.filter(q => !q.status || q.status === "preview"), label: "", cls: "" },
                 { list: progress, label: "In progress", cls: "row-progress" },
-                { list: preview, label: "", cls: "" },
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
             const modes = new Set(all.filter(canPracticePaper).map(paperModes));
             const mcqPapers = all.filter(q => q.file && canPracticePaper(q));
-            const questionsOnly = mcqPapers.length > 0 && mcqPapers.every(q => q.ungradedPractice);
             const modeLabel = mode => '<p class="paper-modes">' + mode + '</p>';
             function renderYearRow(row, list, sharedModes) {
                 if (!list.length) return "";
                 const label = row.label ? '<span class="row-label">' + row.label + '</span>' : "";
                 return '<div class="year-row ' + row.cls + '">' + label +
-                    list.map(q => yearChip(q, sharedModes, !questionsOnly && q.file && q.ungradedPractice)).join("") + '</div>';
+                    list.map(q => yearChip(q, sharedModes, q.file && q.ungradedPractice)).join("") + '</div>';
             }
             let yearsHtml = "";
             if (modes.size > 1) {
@@ -184,14 +187,14 @@
                     ${creditText ? `<div class="credit-badge">${creditText}</div>` : ""}
                 </div>
                 <div class="weight-bar" title="Weight compared with the highest-credit subject"><i style="width:${weight}%"></i></div>
-                ${questionsOnly ? modeLabel("Questions only · Answers pending") : ""}
                 ${yearsHtml}
+                ${mcqPapers.some(q => q.ungradedPractice) ? '<p class="ungraded-note">Ungraded: MCQ answer key unavailable.</p>' : ""}
             </div>`;
         }
         document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
     </script>
 
-    <script src="curriculum.js?v=12.8.0"></script>
+    <script src="curriculum.js?v=12.9.0"></script>
     <script>
         initCurriculum();
     </script>
@@ -235,7 +238,7 @@
         });
     </script>
 
-    <script src="academic-data.js?v=12.8.0"></script>
-    <script src="academic.js?v=12.8.0"></script>
+    <script src="academic-data.js?v=12.9.0"></script>
+    <script src="academic.js?v=12.9.0"></script>
 </body>
 </html>

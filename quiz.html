@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.8.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.8.0">
+    <script src="theme.js?v=12.9.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.9.0">
 </head>
 
 <body>
@@ -87,16 +87,16 @@
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="curriculum-data.js?v=12.8.0"></script>
-    <script src="quizzes.js?v=12.8.0"></script>
-    <script src="science-typography.js?v=12.8.0"></script>
-    <script src="preview.js?v=12.8.0"></script>
-    <script src="app.js?v=12.8.0"></script>
-    <script src="written.js?v=12.8.0"></script>
-    <script src="session.js?v=12.8.0"></script>
-    <script src="quiz-header.js?v=12.8.0"></script>
-    <script defer src="reference/config.js?v=12.8.0"></script>
-    <script defer src="reference/reference.js?v=12.8.0"></script>
+    <script src="curriculum-data.js?v=12.9.0"></script>
+    <script src="quizzes.js?v=12.9.0"></script>
+    <script src="science-typography.js?v=12.9.0"></script>
+    <script src="preview.js?v=12.9.0"></script>
+    <script src="app.js?v=12.9.0"></script>
+    <script src="written.js?v=12.9.0"></script>
+    <script src="session.js?v=12.9.0"></script>
+    <script src="quiz-header.js?v=12.9.0"></script>
+    <script defer src="reference/config.js?v=12.9.0"></script>
+    <script defer src="reference/reference.js?v=12.9.0"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -132,6 +132,23 @@
             }
 
             initializeFloatingHeader(subjectInfo, chosenQuiz.year);
+            const initialMode = chosenQuiz.file ? "mcq" : "written";
+            const initialBank = releaseAsset(chosenQuiz.file || chosenQuiz.writtenFile);
+            const container = document.getElementById("quiz-container");
+            const loadingTimer = setTimeout(() => {
+                container.setAttribute("aria-busy", "true");
+                container.innerHTML = '<div class="quiz-skeleton" role="status" aria-label="Loading ' + initialMode + ' practice"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-answers ' + initialMode + '" aria-hidden="true"><div></div><div></div><div></div><div></div></div></div>';
+            }, 150);
+            function finishInitialLoading(event) {
+                if (event.target.tagName !== "SCRIPT" || event.target.src !== initialBank) return;
+                clearTimeout(loadingTimer);
+                container.removeAttribute("aria-busy");
+                container.querySelector(".quiz-skeleton")?.remove();
+                document.removeEventListener("load", finishInitialLoading, true);
+                document.removeEventListener("error", finishInitialLoading, true);
+            }
+            document.addEventListener("load", finishInitialLoading, true);
+            document.addEventListener("error", finishInitialLoading, true);
             if (!chosenQuiz.file && chosenQuiz.writtenFile) loadWrittenBank(releaseAsset(chosenQuiz.writtenFile), initializeQuizReferences);
             else loadMCQBank();
         }
