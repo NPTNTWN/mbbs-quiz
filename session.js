@@ -187,12 +187,19 @@ function migrateReleaseSession(mode, bank, saved) {
     }
     saved.bank = signature;
 }
+const priorUngradedGynecology = {
+    gyob2020a: { prior: "dbd1fd35:19925", target: "520d1b5:50152" },
+    gyob2021a: { prior: "e1c0605c:22473", target: "4f314c25:51233" }
+};
+
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
         migrateReleaseSession(mode, bank, value);
         const previous = mode === "mcq" && value && previousPreviewBank(bank, value.bank);
-        if (!value || value.schema !== SESSION_SCHEMA || (!previous && !matchesSessionBank(mode, bank, value.bank)) ||
+        const gynecology = mode === "mcq" && priorUngradedGynecology[chosenQuiz.id];
+        const priorUngraded = gynecology && value?.bank === gynecology.prior && bankSignature(bank) === gynecology.target;
+        if (!value || value.schema !== SESSION_SCHEMA || (!previous && !priorUngraded && !matchesSessionBank(mode, bank, value.bank)) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
             value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
             typeof value.paused !== "boolean") return null;
@@ -200,16 +207,16 @@ function readSession(mode, bank) {
             const mixed = mixedPractice(bank);
             const previousMixed = previous && chosenQuiz.id === "micro2023" &&
                 value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
-            if (value.scoreMode !== (previousMixed || (mixed && !previous) ? "mixed" : undefined)) return null;
+            if (value.scoreMode !== (previousMixed || (mixed && !previous && !priorUngraded) ? "mixed" : undefined)) return null;
             if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
                 !value.answers.every((answer, i) => validSavedAnswer(answer, bank[i])) ||
                 !Array.isArray(value.times) || value.times.length !== bank.length ||
                 !value.times.every(t => Number.isInteger(t) && t >= 0) ||
-                value.score !== ((previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank))) return null;
+                value.score !== (priorUngraded || (previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank))) return null;
             if (value.drafts !== undefined && (!usesPreviewControls() || !Array.isArray(value.drafts) ||
                 value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
                     draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
-            if (previous) {
+            if (previous || priorUngraded) {
                 value.bank = bankSignature(bank);
                 value.score = questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, bank);
                 if (mixed) value.scoreMode = "mixed";

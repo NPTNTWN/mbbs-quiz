@@ -1,6 +1,7 @@
-// Selection and feedback controls for previews and reviewed study papers.
+// Selection and feedback controls for previews and study papers.
 function usesPreviewControls() {
-    return chosenQuiz.status === "preview" || chosenQuiz.reviewedStudyAnswers === true || chosenQuiz.ungradedPractice === true;
+    return chosenQuiz.status === "preview" || chosenQuiz.reviewedStudyAnswers === true || chosenQuiz.ungradedPractice === true ||
+        (chosenQuiz.provisionalAnswers === true && chosenQuiz.scorePreview === true);
 }
 
 function isMultipleAnswer(question) {
@@ -45,7 +46,9 @@ function updatePreviewNotice(mode) {
             ? "Academically reviewed study answers (unofficial). " +
                 (mixedPractice() ? "Mixed practice · Pending keys do not count toward the score."
                     : questionOnlyPractice() ? "Ungraded practice." : "Provisional scoring.")
-            : "Answer key pending."
+            : chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview
+                ? "Provisional AI-assisted answers (not fully verified). Pending keys do not count toward the score."
+                : "Answer key pending."
         : chosenQuiz.incompleteWritten
             ? "The source lists 10 Written questions and supplies 6."
             : "Model answers pending.");
@@ -77,7 +80,7 @@ function mixedPracticeResults() {
 function previewStats() {
     if (mixedPractice()) {
         const c = mixedPracticeCounts();
-        return `Score: ${c.correct}/${c.gradable} · Pending keys: ${c.pendingAnswered}/${c.pending} answered`;
+        return `${chosenQuiz.provisionalAnswers && !chosenQuiz.reviewedStudyAnswers ? "Provisional score" : "Score"}: ${c.correct}/${c.gradable} · Pending keys: ${c.pendingAnswered}/${c.pending} answered`;
     }
     return questionOnlyPractice() ? `Answered: ${answeredMCQCount()} / ${activeQuestions.length}` : "Score: " + score;
 }
@@ -184,14 +187,22 @@ function validSavedAnswer(answer, question) {
 }
 
 function previewExplanation(question) {
-    if (!chosenQuiz.reviewedStudyAnswers || (!mcqReview && (questionOnlyPractice() || question.userAnswer === null))) return "";
+    const provisional = chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview && !chosenQuiz.reviewedStudyAnswers;
+    if ((!chosenQuiz.reviewedStudyAnswers && !provisional) || (!mcqReview && (questionOnlyPractice() || question.userAnswer === null))) return "";
     if (!gradablePreviewQuestion(question) && mixedPractice()) return "";
     const selected = mcqAnswerIndices(question);
     const caption = selected.length
-        ? "Academically reviewed study answer: " + selected.map(i => "ABCDE"[i]).join(" + ") + ". "
+        ? (provisional
+            ? "Suggested answer: " + selected.map(i => writtenEscape(question.options[i])).join(" + ") + ". "
+            : "Academically reviewed study answer: " + selected.map(i => "ABCDE"[i]).join(" + ") + ". ")
         : "";
     const review = question.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";
     if (!hasMCQExplanation(question)) return '<p class="academic-notice">' + caption.trim() + '</p>' + review;
+    const explanation = provisional
+        ? writtenEscape(question.explanation)
+            .replace(/&lt;(\/?(?:b|strong|i|em|sup|sub)|br\s*\/?)&gt;/gi, "<$1>")
+            .replace(/&amp;((?:amp|lt|gt|quot|nbsp|apos|#\d+|#x[\da-f]+);)/gi, "&$1")
+        : writtenEscape(question.explanation);
     return '<div class="explanation" style="display:block"><strong>' + caption +
-        '</strong>' + writtenEscape(question.explanation) + review + '</div>';
+        '</strong>' + explanation + review + '</div>';
 }

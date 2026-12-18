@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { version: "12.9.0" };
+const appInfo = { version: "12.9.1" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -43,8 +43,8 @@ const quizList = [
   { subject: "Obstetrics & Gynecology", year: 2016, title: "Gyne & Obs 2016", id: "gyob2016", file: "year-5/gyobmcq2016.js", writtenFile: "year-5/gyobwritten2016.js" },
   { subject: "Obstetrics & Gynecology", year: 2017, title: "Gyne & Obs 2017", id: "gyob2017", file: "year-5/gyobmcq2017.js", writtenFile: "year-5/gyobwritten2017.js" },
   { subject: "Obstetrics & Gynecology", year: 2018, title: "Gyne & Obs 2018", id: "gyob2018", file: "year-5/gyobmcq2018.js", writtenFile: "year-5/gyobwritten2018.js" },
-  { subject: "Obstetrics & Gynecology", year: "2020 A", title: "Gyne & Obs 2020 A", id: "gyob2020a", file: "year-5/gyobmcq2020a.js", writtenFile: "year-5/gyobwritten2020a.js", ungradedPractice: true },
-  { subject: "Obstetrics & Gynecology", year: "2021 A", title: "Gyne & Obs 2021 A", id: "gyob2021a", file: "year-5/gyobmcq2021a.js", writtenFile: "year-5/gyobwritten2021a.js", ungradedPractice: true },
+  { subject: "Obstetrics & Gynecology", year: "2020 A", title: "Gyne & Obs 2020 A", id: "gyob2020a", file: "year-5/gyobmcq2020a.js", writtenFile: "year-5/gyobwritten2020a.js", provisionalAnswers: true, scorePreview: true },
+  { subject: "Obstetrics & Gynecology", year: "2021 A", title: "Gyne & Obs 2021 A", id: "gyob2021a", file: "year-5/gyobmcq2021a.js", writtenFile: "year-5/gyobwritten2021a.js", provisionalAnswers: true, scorePreview: true },
   { subject: "Forensic Medicine", year: 2015, title: "Forensic Med 2015", id: "frsc2015", file: "year-5/frscmcq2015.js", writtenFile: "year-5/frscwritten2015.js", provisionalAnswers: true, total: 30 },
   { subject: "Forensic Medicine", year: 2016, title: "Forensic Med 2016", id: "frsc2016", file: "year-5/frscmcq2016.js", writtenFile: "year-5/frscwritten2016.js", provisionalAnswers: true, total: 30 },
   { subject: "Forensic Medicine", year: 2017, title: "Forensic Med 2017", id: "frsc2017", writtenFile: "year-5/frscwritten2017.js" },

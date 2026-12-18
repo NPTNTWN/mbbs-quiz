@@ -43,13 +43,15 @@ body {
 .question-map { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px; padding: 0; background: transparent; border: none; }
 .map-btn {
     width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
-    background: var(--card); border: 1px solid var(--line);
+    background: var(--hover); border: 1px solid var(--line);
     color: var(--muted); font-size: 13px; font-weight: 600; font-family: inherit;
 }
 .map-btn:hover { background: var(--hover); }
-.map-btn.active { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.map-btn.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 .map-btn.answered-correct   { background: var(--ok-bg);  color: var(--ok-tx);  border-color: var(--ok-bd); }
 .map-btn.answered-incorrect { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bd); }
+.map-btn.missing-key { border: 2px solid var(--warn-tx); }
+.map-btn.answered-neutral { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bd); }
 
 /* Initial quiz loading */
 .quiz-skeleton { margin-bottom: 20px; }
@@ -522,7 +524,7 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
 .semester-section + .semester-section { margin-top: 32px; }
 .semester-section h2 { margin: 0; font-size: 22px; line-height: 1.3; }
 .semester-count { margin: 4px 0 14px; color: var(--muted); font-size: 14px; }
-.option-btn[aria-pressed="true"], .map-btn.answered-neutral { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.option-btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .mcq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .mcq-selection .nav-btn { flex: 0 1 auto; min-height: 44px; }
 

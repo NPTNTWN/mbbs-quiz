@@ -39,11 +39,12 @@
                 if (i === currentQuestionIndex) mapBtns[i].classList.add("active");
                 
                 let q = activeQuestions[i];
+                const gradable = gradablePreviewQuestion(q);
                 if (q.userAnswer !== null) {
-                    if (usesPreviewControls() && (questionOnlyPractice() || !gradablePreviewQuestion(q))) mapBtns[i].classList.add("answered-neutral");
+                    if (!gradable || (usesPreviewControls() && questionOnlyPractice())) mapBtns[i].classList.add("answered-neutral");
                     else if (correctMCQResponse(q, q.userAnswer)) mapBtns[i].classList.add("answered-correct");
                     else mapBtns[i].classList.add("answered-incorrect");
-                }
+                } else if (!gradable) mapBtns[i].classList.add("missing-key");
             }
         }
 
