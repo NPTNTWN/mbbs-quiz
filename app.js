@@ -81,6 +81,7 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             if (usesPreviewControls()) {
                 container.innerHTML = html + previewOptions(q);
                 document.getElementById("mcq-explanation").innerHTML = previewExplanation(q);
+                if ((chosenQuiz.reviewedStudyAnswers || (chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview)) && (mcqReview || (!questionOnlyPractice() && q.userAnswer !== null)) && (gradablePreviewQuestion(q) || !mixedPractice())) document.getElementById("mcq-explanation").innerHTML += renderVisualExplanation(q.visualExplanation);
                 return;
             }
             q.options.forEach((opt, index) => {
@@ -98,6 +99,8 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             const reviewNotice = q.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";
             document.getElementById("mcq-explanation").innerHTML = hasMCQExplanation(q) ? `<div id="explanation-box" class="explanation" style="display: ${displayStyle}"><strong>${caption}</strong> ${formatScientificText(q.explanation, chosenQuiz, q)}${reviewNotice}</div>` : "";
             
+            const visual = renderVisualExplanation(q.visualExplanation);
+            if (visual) document.getElementById("mcq-explanation").insertAdjacentHTML("beforeend", `<div id="visual-answer" style="display: ${displayStyle}">${visual}</div>`);
             container.innerHTML = html;
         }
 
@@ -110,6 +113,8 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             allBtns.forEach(b => b.classList.add("disabled")); 
             const explanation = document.getElementById("explanation-box");
             if (explanation) explanation.style.display = "block";
+            const visual = document.getElementById("visual-answer");
+            if (visual) visual.style.display = "block";
 
             if (selected === correct) {
                 btn.classList.add("correct");

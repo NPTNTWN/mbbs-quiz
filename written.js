@@ -31,13 +31,18 @@ function writtenAnswerMarkup(text) {
         return "<p>" + writtenEscape(block) + "</p>";
     }).join("");
 }
-function writtenAnswer(key, answer) {
+function writtenHasAnswer(item) {
+    const hasText = answer => (Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer)).trim() !== "";
+    return item.type === "case" && item.subquestions?.length
+        ? item.subquestions.every(sub => hasText(sub.answer)) : hasText(item.answer);
+}
+function writtenAnswer(key, answer, visual) {
     const visible = !!writtenRevealed[key];
     const content = Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer);
     const panel = !content.trim()
         ? '<div class="written-answer answer-pending">Model answer pending</div>'
         : '<div class="written-answer answer-model"><strong class="answer-label">MODEL ANSWER</strong>' + writtenAnswerMarkup(content) + "</div>";
-    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? panel : "");
+    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? panel + renderVisualExplanation(visual) : "");
 }
 
 function toggleWrittenAnswer(key) {
@@ -85,7 +90,7 @@ function renderWritten() {
             lastSection = item.section;
         }
         const button = document.createElement("button");
-        button.className = "map-btn" + (index === writtenIndex ? " active" : "") + (writtenVisited[item.id] ? " written-visited" : "");
+        button.className = "map-btn" + (index === writtenIndex ? " active" : "") + (writtenVisited[item.id] ? " written-visited" : "") + (writtenHasAnswer(item) ? "" : " missing-key");
         button.textContent = item.number;
         button.setAttribute("aria-label", item.section + " question " + item.number);
         button.onclick = function () { writtenIndex = index; renderWritten(); saveCurrentSession(); };
@@ -100,9 +105,9 @@ function renderWritten() {
     html += writtenFigureMarkup(q);
     if (q.type === "case" && q.subquestions?.length) {
         q.subquestions.forEach(function (sub, index) {
-            html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer)}</div>`;
+            html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer, sub.visualExplanation)}</div>`;
         });
-    } else html += writtenAnswer('question-' + writtenIndex, q.answer);
+    } else html += writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
     container.innerHTML = html;
 }
 

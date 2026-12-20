@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { version: "12.9.1" };
+const appInfo = { version: "12.10.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 

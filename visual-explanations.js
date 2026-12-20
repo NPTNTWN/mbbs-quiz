@@ -1,0 +1,36 @@
+// All question content is text; unsupported or malformed components are skipped.
+function renderVisualExplanation(blocks) {
+    if (!Array.isArray(blocks)) return "";
+    const esc = v => typeof v === "string" ? v.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]) : "";
+    const tone = v => ["grey", "blue", "green", "amber", "red", "lavender"].includes(v) ? v : "grey";
+    const node = v => v && typeof v.text === "string" ? `<div class="visual-node visual-${tone(v.tone)}">${esc(v.text)}</div>` : "";
+    const render = b => {
+        if (!b || typeof b !== "object") return "";
+        const title = typeof b.title === "string" ? `<h4>${esc(b.title)}</h4>` : "";
+        let body = "";
+        if (b.type === "diagram" && b.root && Array.isArray(b.branches) && b.end) {
+            const branches = b.branches.filter(x => Array.isArray(x) && x.length && x.every(n => n && typeof n.text === "string"));
+            if (!node(b.root) || !node(b.end) || !branches.length) return "";
+            body = node(b.root) + '<div class="visual-arrow" aria-hidden="true">↓</div><div class="visual-branches">' + branches.map(branch => '<div class="visual-branch">' + branch.map((n,i) => (i ? '<div class="visual-arrow" aria-hidden="true">↓</div>' : '') + node(n)).join("") + '</div>').join("") + '</div><p class="visual-connection">' + esc(b.connection) + '</p>' + node(b.end);
+        } else if (b.type === "orientation" && Array.isArray(b.items)) {
+            const items = b.items.filter(i => i && typeof i.label === "string" && typeof i.description === "string" && Number.isFinite(i.angle) && Math.abs(i.angle) <= 90);
+            if (!items.length) return "";
+            body = '<div class="visual-orientations">' + items.map(i => '<figure><svg viewBox="0 0 160 200" role="img" aria-label="' + esc(i.label + ': ' + i.description) + '"><ellipse cx="80" cy="100" rx="65" ry="90" class="visual-uterus"/><line x1="80" y1="5" x2="80" y2="195" class="visual-maternal-axis"/><g transform="rotate(' + i.angle + ' 80 100)"><ellipse cx="80" cy="106" rx="23" ry="37" class="visual-fetal-body"/><circle cx="80" cy="54" r="15" class="visual-fetal-body"/><line x1="80" y1="31" x2="80" y2="153" class="visual-fetal-axis"/></g></svg><figcaption><strong>' + esc(i.label) + '</strong><br>' + esc(i.description) + '</figcaption></figure>').join("") + '</div><p class="visual-axis-legend"><span>Maternal axis (dashed)</span><span>Fetal axis (solid)</span></p>';
+        } else if (b.type === "range" && Number.isFinite(b.min) && Number.isFinite(b.max) && Number.isFinite(b.low) && Number.isFinite(b.high) && Number.isFinite(b.value) && b.min < b.low && b.low < b.high && b.high < b.max && b.value >= b.min && b.value <= b.max) {
+            const pct = value => (value - b.min) / (b.max - b.min) * 100;
+            body = '<div class="visual-range" role="img" aria-label="' + esc(b.description) + '"><div class="visual-range-bar"><span class="visual-range-outer" style="width:' + pct(b.low) + '%"></span><span class="visual-range-normal" style="width:' + (pct(b.high)-pct(b.low)) + '%"></span><span class="visual-range-outer" style="width:' + (100-pct(b.high)) + '%"></span><span class="visual-range-marker" style="left:' + pct(b.value) + '%">' + esc(String(b.value)) + '</span></div><div class="visual-range-labels"><span>' + esc(b.below) + '</span><span>' + esc(b.normal) + '</span><span>' + esc(b.above) + '</span></div></div>';
+        } else if (b.type === "acronym" && Array.isArray(b.rows)) {
+            const rows = b.rows.filter(r => r && typeof r.label === "string" && typeof r.text === "string");
+            if (!rows.length) return "";
+            body = '<div class="visual-acronym">' + rows.map(r => `<div class="visual-acronym-row visual-${tone(r.tone)}"><strong>${esc(r.label)}</strong><div><b>${esc(r.text)}</b><div>${esc(r.detail)}</div><div lang="th">${esc(r.translation)}</div></div></div>`).join("") + '</div>';
+        } else if (b.type === "table" && Array.isArray(b.headers) && b.headers.length && Array.isArray(b.rows)) {
+            body = '<div class="visual-table-wrap"><table><thead><tr>' + b.headers.map(h => '<th scope="col">' + esc(h) + '</th>').join("") + '</tr></thead><tbody>' + b.rows.filter(r => Array.isArray(r) && r.length === b.headers.length).map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+        } else if (b.type === "callout" && typeof b.text === "string") body = node(b);
+        else if (b.type === "list" && Array.isArray(b.items)) body = '<ul>' + b.items.filter(i => typeof i === "string").map(i => '<li>' + esc(i) + '</li>').join("") + '</ul>';
+        else if (b.type === "note" && typeof b.text === "string") body = '<p>' + esc(b.text) + '</p>';
+        else return "";
+        return '<section class="visual-section">' + title + body + (typeof b.caption === "string" ? '<p class="visual-caption">' + esc(b.caption) + '</p>' : '') + '</section>';
+    };
+    const content = blocks.map(render).join("");
+    return content ? '<div class="visual-explanation">' + content + '</div>' : "";
+}

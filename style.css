@@ -51,6 +51,7 @@ body {
 .map-btn.answered-correct   { background: var(--ok-bg);  color: var(--ok-tx);  border-color: var(--ok-bd); }
 .map-btn.answered-incorrect { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bd); }
 .map-btn.missing-key { border: 2px solid var(--warn-tx); }
+.question-map:has(.written-group) .map-btn.missing-key { border: 1px solid var(--line); color: var(--warn-tx); }
 .map-btn.answered-neutral { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bd); }
 
 /* Initial quiz loading */
@@ -573,3 +574,51 @@ h3.question-text.written-text { margin: 0 0 16px; font-size: clamp(18px, 4vw, 22
     #menu-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #menu-stats .stat-chip { padding-inline: 3px; }
 }
+
+/* Reusable visual explanations */
+.visual-explanation { margin-top: 1rem; overflow-wrap: anywhere; }
+.visual-section { margin: 1.25rem 0; }
+.visual-section h4 { margin: 0 0 .6rem; }
+.visual-node, .visual-acronym-row { border: 1px solid currentColor; border-radius: .65rem; padding: .8rem; color: #192332; }
+.visual-grey { background: #e9edf1; }
+.visual-blue { background: #dcecf9; }
+.visual-green { background: #e0f1e4; }
+.visual-amber { background: #fff0ce; }
+.visual-red { background: #f9dfdf; }
+.visual-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.visual-arrow, .visual-connection { text-align: center; margin: .35rem 0; }
+.visual-acronym { display: grid; gap: .5rem; }
+.visual-acronym-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: .75rem; }
+.visual-table-wrap { overflow-x: auto; }
+.visual-table-wrap table { width: 100%; border-collapse: collapse; }
+.visual-table-wrap th, .visual-table-wrap td { border: 1px solid currentColor; padding: .55rem; text-align: left; vertical-align: top; }
+.visual-caption { font-size: .9em; }
+@media (max-width: 600px) { .visual-branches { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+    .visual-table-wrap table, .visual-table-wrap thead, .visual-table-wrap tbody,
+    .visual-table-wrap tr, .visual-table-wrap th, .visual-table-wrap td { display: block; }
+    .visual-table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .visual-table-wrap tr { margin-bottom: .6rem; }
+    .visual-table-wrap td:first-child { font-weight: 700; }
+}
+
+.visual-lavender { background: #ebe2f6; }
+
+.visual-orientations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.visual-orientations figure { margin: 0; text-align: center; }
+.visual-orientations svg { width: 100%; max-width: 180px; height: auto; }
+.visual-uterus { fill: #f8e6ec; stroke: #775361; stroke-width: 2; }
+.visual-fetal-body { fill: #c5dff0; stroke: #315a78; stroke-width: 2; }
+.visual-maternal-axis { stroke: #744065; stroke-width: 2; stroke-dasharray: 6 4; }
+.visual-fetal-axis { stroke: #184f7a; stroke-width: 3; }
+.visual-axis-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.visual-axis-legend span::before { content: ""; display: inline-block; width: 1.5rem; border-top: 3px solid #316b9b; vertical-align: middle; margin-right: .35rem; }
+.visual-axis-legend span:first-child::before { border-top-style: dashed; border-color: #925478; }
+.visual-range { padding-top: 2.5rem; }
+.visual-range-bar { display: flex; position: relative; height: 1.3rem; border-radius: .4rem; overflow: visible; }
+.visual-range-outer { background: #dca5a5; }
+.visual-range-normal { background: #b6dfbf; }
+.visual-range-marker { position: absolute; bottom: 100%; transform: translateX(-50%); background: #f4cf72; color: #29200b; border: 1px solid #76580d; border-radius: .3rem; padding: .05rem .3rem; font-weight: bold; }
+.visual-range-marker::after { content: ""; position: absolute; left: 50%; top: 100%; height: 1.3rem; border-left: 2px solid #76580d; }
+.visual-range-labels { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .4rem; font-size: .85em; }
+@media (max-width: 600px) { .visual-orientations { grid-template-columns: 1fr; } }
