@@ -5,9 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.11.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.11.0">
-    <link rel="stylesheet" href="academic.css?v=12.11.0">
+    <script src="theme.js?v=12.12.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.12.0">
+    <link rel="stylesheet" href="academic.css?v=12.12.0">
+    <link rel="stylesheet" href="grade-calculator.css?v=12.12.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -23,6 +24,7 @@
         <div class="home-tabs" role="tablist" aria-label="Homepage sections">
             <button id="mcq-tab" class="home-tab" type="button" role="tab" aria-selected="true" aria-controls="mcq-panel">Past Papers</button>
             <button id="roadmap-tab" class="home-tab" type="button" role="tab" aria-selected="false" aria-controls="roadmap-panel" tabindex="-1">MBBS Roadmap</button>
+            <button id="grade-tab" class="home-tab" type="button" role="tab" aria-selected="false" aria-controls="grade-panel" tabindex="-1">Grade Calculator</button>
         </div>
 
         <section id="mcq-panel" role="tabpanel" aria-labelledby="mcq-tab">
@@ -38,6 +40,91 @@
 
         <section id="roadmap-panel" role="tabpanel" aria-labelledby="roadmap-tab" hidden>
             <section id="curriculum" class="curriculum-section"></section>
+        </section>
+
+        <section id="grade-panel" role="tabpanel" aria-labelledby="grade-tab" hidden>
+            <div class="grade-card grade-result">
+                <h1 id="grade-heading">Required Exam Score</h1>
+                <div role="status" aria-atomic="true">
+                    <strong id="grade-marks">43 <span>/ 100</span></strong>
+                    <p id="grade-caption">To reach 60% overall</p>
+                    <p id="grade-detail">Calculated requirement: 42.86%</p>
+                </div>
+                <label class="grade-row grade-target" for="grade-target">Target overall grade (%)
+                    <input id="grade-target" type="number" min="0" max="100" step="any" value="60" required>
+                </label>
+            </div>
+            <div class="grade-card grade-assessments">
+                <div class="grade-distribution" id="grade-distribution" hidden>
+                    <div class="grade-bar" id="grade-bar" aria-hidden="true"></div>
+                    <ul class="grade-legend" id="grade-legend" aria-label="Weight distribution"></ul>
+                </div>
+                <div class="grade-exam">
+                <label class="grade-row" for="grade-final-weight">Final exam weight (%)
+                    <input id="grade-final-weight" type="number" min="0" max="100" step="any" value="70" required>
+                </label>
+                <div class="grade-actions" aria-label="Final exam weight shortcuts" role="group">
+                    <button type="button" class="nav-btn" data-weight="50">50%</button>
+                    <button type="button" class="nav-btn" data-weight="60">60%</button>
+                    <button type="button" class="nav-btn" data-weight="70">70%</button>
+                    <button type="button" class="nav-btn" data-weight="80">80%</button>
+                </div>
+                <p class="grade-error" id="grade-weight-error" hidden></p>
+                </div>
+                <div class="grade-assessment" id="grade-attendance">
+                    <h2><span id="grade-attendance-title">Attendance</span> <span id="grade-attendance-weight">30%</span></h2>
+                </div>
+                <div id="grade-components"></div>
+                <button type="button" class="nav-btn" id="grade-add">+ Add assessment</button>
+            </div>
+            <div class="grade-card grade-options">
+            <details id="grade-saved">
+                <summary>Saved subjects</summary>
+                <label class="grade-stack">Saved subjects
+                    <select id="grade-subject"><option value="">Choose a subject</option></select>
+                </label>
+                <label class="grade-stack">Subject name
+                    <input id="grade-subject-name" type="text" maxlength="80">
+                </label>
+                <div class="grade-actions">
+                    <button type="button" class="nav-btn" id="grade-save">Save as new</button>
+                    <button type="button" class="nav-btn" id="grade-update" disabled>Update</button>
+                    <button type="button" class="nav-btn" id="grade-delete" disabled>Delete</button>
+                </div>
+                <p id="grade-save-status" role="status" hidden></p>
+            </details>
+            <details id="grade-overall">
+                <summary>Calculate overall grade</summary>
+                <div id="grade-overall-score"></div>
+                <p id="grade-overall-result" role="status"></p>
+            </details>
+            <details id="grade-advanced">
+                <summary>Advanced settings</summary>
+                <label class="grade-stack">Attendance display name
+                    <input id="grade-attendance-name" type="text" maxlength="80" value="Attendance">
+                </label>
+                <label class="grade-row grade-check" for="grade-min-enabled">
+                    <input id="grade-min-enabled" type="checkbox"> Separate minimum final exam score
+                </label>
+                <label class="grade-row" id="grade-min-row" for="grade-minimum" hidden>Minimum exam score (%)
+                    <input id="grade-minimum" type="number" min="0" max="100" step="any" value="0" required>
+                </label>
+            </details>
+            </div>
+            <template id="grade-score-fields">
+                <div class="grade-score">
+                    <label class="grade-score-label">Estimated score (%)</label>
+                    <input class="grade-range" type="range" min="0" max="100" step="1" aria-label="Estimated score slider">
+                    <input class="grade-number" type="number" min="0" max="100" step="any" required>
+                </div>
+            </template>
+            <template id="grade-component-fields">
+                <div class="grade-assessment grade-component">
+                    <label class="grade-stack">Assessment name <input class="grade-name" type="text" maxlength="80"></label>
+                    <label class="grade-row">Weight (%) <input class="grade-weight" type="number" min="0" max="100" step="any" required></label>
+                    <button type="button" class="nav-btn grade-remove">Remove assessment</button>
+                </div>
+            </template>
         </section>
 
         <dialog id="question-search" class="search-dialog" aria-labelledby="search-title">
@@ -64,11 +151,13 @@
 
     </div>
 
-    <script src="curriculum-data.js?v=12.11.0"></script>
-    <script src="quizzes.js?v=12.11.0"></script>
-    <script src="science-typography.js?v=12.11.0"></script>
-    <script src="saved-questions.js?v=12.11.0" defer></script>
-    <script src="search.js?v=12.11.0" defer></script>
+    <script src="curriculum-data.js?v=12.12.0"></script>
+    <script src="quizzes.js?v=12.12.0"></script>
+    <script src="science-typography.js?v=12.12.0"></script>
+    <script src="saved-questions.js?v=12.12.0" defer></script>
+    <script src="personal-answers.js?v=12.12.0" defer></script>
+    <script src="search.js?v=12.12.0" defer></script>
+    <script src="grade-calculator.js?v=12.12.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -114,6 +203,7 @@
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
+
             const pendingText = showPendingKey ? '<span class="chip-availability">Ungraded</span>' : "";
             const provisionalText = q.provisionalAnswers && q.scorePreview ? '<span class="chip-availability">Provisional</span>' : "";
             return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${partial}${pendingText}${provisionalText}${bestText}</a>`;
@@ -196,7 +286,7 @@
         document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
     </script>
 
-    <script src="curriculum.js?v=12.11.0"></script>
+    <script src="curriculum.js?v=12.12.0"></script>
     <script>
         initCurriculum();
     </script>
@@ -240,7 +330,7 @@
         });
     </script>
 
-    <script src="academic-data.js?v=12.11.0"></script>
-    <script src="academic.js?v=12.11.0"></script>
+    <script src="academic-data.js?v=12.12.0"></script>
+    <script src="academic.js?v=12.12.0"></script>
 </body>
 </html>

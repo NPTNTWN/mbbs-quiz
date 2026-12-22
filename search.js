@@ -155,14 +155,20 @@
             else panel.textContent = text;
             if (reviewRecommended) append(panel, "span", "Review recommended", "academic-notice");
         }
+        return details;
+    }
+
+    function attachPersonalPreview(row, item, details) {
+        personalAnswers.attach(row, item, details.lastElementChild, details);
     }
 
     function showSubquestion(parent, sub, item) {
         const block = append(parent, "div", null, "written-subquestion");
         const title = append(block, "p", sub.number + (/[.)]$/.test(sub.number) ? " " : ". ") + sub.question +
             (sub.marks == null ? "" : " (" + sub.marks + " marks)"));
-        savedQuestions.attach(title, item.paper, item.mode, item.question, sub);
-        answerDetails(block, Array.isArray(sub.answer) ? sub.answer.join("\n") : String(sub.answer ?? ""));
+        const row = savedQuestions.attach(title, item.paper, item.mode, item.question, sub);
+        const details = answerDetails(block, Array.isArray(sub.answer) ? sub.answer.join("\n") : String(sub.answer ?? ""));
+        attachPersonalPreview(row, { ...item, part: sub }, details);
     }
 
     function showPreview(item, button, fromSaved = false) {
@@ -177,7 +183,7 @@
         append(preview, "p", describe(item) + (question.marks == null ? "" : " · " + question.marks + " marks"), "written-heading");
         const title = append(preview, "h3", null, "question-text");
         title.innerHTML = safeMarkup(formatScientificText(question.question, item.paper, question));
-        if (!sub) savedQuestions.attach(title, item.paper, mode, question);
+        const row = !sub ? savedQuestions.attach(title, item.paper, mode, question) : null;
         if (question.caseText) {
             append(preview, "div", null, "case-box").innerHTML = safeMarkup(formatScientificText(question.caseText, item.paper, question));
         }
@@ -194,23 +200,28 @@
             (question.options || []).forEach((option, i) => {
                 append(options, "li").innerHTML = safeMarkup(formatScientificText(displayMCQOption(option, question, i), item.paper, question));
             });
-            const correct = item.paper.provisionalAnswers || item.paper.reviewedStudyAnswers
+            const indices = validNeptewneKey(question);
+            const correct = !indices.length ? "" : item.paper.provisionalAnswers || item.paper.reviewedStudyAnswers
                 ? mcqAnswerLetters(question)
-                : mcqAnswerIndices(question).map(i => displayMCQOption(question.options[i], question, i)).join(" + ");
+                : indices.map(i => displayMCQOption(question.options[i], question, i)).join(" + ");
             const caption = item.paper.reviewedStudyAnswers ? "Academically reviewed study answer (unofficial):"
                 : item.paper.provisionalAnswers ? "Suggested answer:" : "Answer:";
             const rationale = !correct ? "" : "<strong>" + caption + "</strong> " + formatScientificText(correct, item.paper, question) +
                 (hasMCQExplanation(question) ? "<br><strong>Rationale:</strong> " + formatScientificText(question.explanation, item.paper, question) : "");
             if (question.requiredChoices === 2) append(preview, "p", "Select two answers.", "academic-notice");
             else if (question.multipleAnswers === true) append(preview, "p", "Select all applicable answers.", "academic-notice");
-            if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) append(preview, "p", "Answer key pending.", "academic-notice");
-            else answerDetails(preview, rationale, true, question.reviewRecommended);
+            if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) {
+                const pending = append(preview, "p", "Answer key pending.", "academic-notice");
+                personalAnswers.attach(row, item, pending);
+            } else {
+                attachPersonalPreview(row, item, answerDetails(preview, rationale, true, question.reviewRecommended));
+            }
         } else if (sub) {
             showSubquestion(preview, sub, item);
-        } else if (question.subquestions?.length) {
-            question.subquestions.forEach(part => showSubquestion(preview, part, item));
         } else {
-            answerDetails(preview, Array.isArray(question.answer) ? question.answer.join("\n") : String(question.answer ?? ""));
+            const details = answerDetails(preview, Array.isArray(question.answer) ? question.answer.join("\n") : String(question.answer ?? ""));
+            attachPersonalPreview(row, item, details);
+            question.subquestions?.forEach(part => showSubquestion(preview, part, item));
         }
         list.hidden = true;
         preview.hidden = false;

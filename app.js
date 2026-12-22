@@ -4,6 +4,15 @@
         let currentQuestionIndex = 0; 
         let score = 0;                
         let activeQuestions = [];     
+        let mcqAttempt = null;
+
+        function usesMCQChoiceControls() {
+            return usesPreviewControls() || mcqAttempt?.mode === "personal";
+        }
+
+        function scoringModeLabel() {
+            return mcqAttempt?.mode === "personal" ? "Personal keys" : "Neptewne keys";
+        }
 
         function shuffleArray(array) {
             for (let i = array.length - 1; i > 0; i--) {
@@ -14,6 +23,7 @@
         }
 
         function startQuiz() {
+            mcqAttempt = null;
             activeQuestions = myQuestionBank.map(q => ({ ...q, userAnswer: null }));
             if (ENABLE_SHUFFLE) activeQuestions = shuffleArray(activeQuestions);
             buildQuestionMap();
@@ -60,7 +70,7 @@
 
             document.getElementById("review-controls").style.display = mcqReview ? "block" : "none";
             document.getElementById("stats-tracker").innerText = 
-                `${mcqReview ? "Review · " : ""}Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | ${usesPreviewControls() ? previewStats() : "Score: " + score}`;
+                `${mcqReview ? "Review · " : ""}Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | ${usesMCQChoiceControls() ? previewStats() : "Score: " + score} · ${scoringModeLabel()}`;
             
             const progressCount = questionOnlyPractice() || mixedPractice() ? answeredMCQCount() : currentQuestionIndex;
             let progressPercentage = (progressCount / activeQuestions.length) * 100;
@@ -78,21 +88,31 @@ if (q.images) {
 }
 html += `<div class="question-text">${formatScientificText(q.question, chosenQuiz, q)}</div>`;
             
-            if (usesPreviewControls()) {
+            if (usesMCQChoiceControls()) {
                 container.innerHTML = html + previewOptions(q);
-                savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
-                document.getElementById("mcq-explanation").innerHTML = previewExplanation(q);
-                if ((chosenQuiz.reviewedStudyAnswers || (chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview)) && (mcqReview || (!questionOnlyPractice() && q.userAnswer !== null)) && (gradablePreviewQuestion(q) || !mixedPractice())) document.getElementById("mcq-explanation").innerHTML += renderVisualExplanation(q.visualExplanation);
+                const row = savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
+                const reveal = mcqReview || (!questionOnlyPractice() && q.userAnswer !== null);
+                const standardPaper = !usesPreviewControls();
+                document.getElementById("mcq-explanation").innerHTML = standardPaper && reveal && hasMCQExplanation(q)
+                    ? `<div id="explanation-box" class="explanation"><strong>Rationale:</strong> ${formatScientificText(q.explanation, chosenQuiz, q)}</div>`
+                    : previewExplanation(q);
+                if (reveal && (standardPaper || ((chosenQuiz.reviewedStudyAnswers ||
+                    (chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview)) &&
+                    (mcqScoring.official(q).length || !mixedPractice())))) {
+                    document.getElementById("mcq-explanation").innerHTML += renderVisualExplanation(q.visualExplanation);
+                }
+                showPersonalMCQ(q, row);
                 return;
             }
+            if (!gradablePreviewQuestion(q)) html += pendingAnswerNotice(q.userAnswer !== null);
             q.options.forEach((opt, index) => {
                 let extraClass = mcqReview ? "disabled" : "";
                 if (q.userAnswer !== null) {
-                    if (index === q.answerIndex) extraClass = "correct disabled"; 
-                    else if (index === q.userAnswer) extraClass = "incorrect disabled"; 
+                    if (correctMCQResponse(q, index)) extraClass = "correct disabled";
+                    else if (gradablePreviewQuestion(q) && index === q.userAnswer) extraClass = "incorrect disabled";
                     else extraClass = "disabled";
                 }
-                html += `<button class="option-btn ${extraClass}" onclick="checkAnswer(this, ${index}, ${q.answerIndex})">${formatScientificText(opt, chosenQuiz, q)}</button>`;
+                html += `<button class="option-btn ${extraClass}" onclick="checkAnswer(this, ${index})">${formatScientificText(opt, chosenQuiz, q)}</button>`;
             });
             
             let displayStyle = (q.userAnswer !== null) ? "block" : "none";
@@ -104,10 +124,20 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             const visual = renderVisualExplanation(q.visualExplanation);
             if (visual) document.getElementById("mcq-explanation").insertAdjacentHTML("beforeend", `<div id="visual-answer" style="display: ${displayStyle}">${visual}</div>`);
             container.innerHTML = html;
-            savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
+            showPersonalMCQ(q, savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q));
         }
 
-        function checkAnswer(btn, selected, correct) {
+        function showPersonalMCQ(question, row) {
+            if (!mcqReview && question.userAnswer === null) return;
+            const output = document.getElementById("mcq-explanation");
+            const shared = document.createElement("div");
+            shared.append(...output.childNodes);
+            output.append(shared);
+            const grading = question.attemptKey ?? { source: "neptewne", choices: questionOnlyPractice() ? [] : mcqScoring.official(question) };
+            personalAnswers.attach(row, { paper: chosenQuiz, mode: "mcq", question, grading, index: currentQuestionIndex }, shared);
+        }
+
+        function checkAnswer(btn, selected) {
             const q = activeQuestions[currentQuestionIndex];
             if (usesPreviewControls() || q.userAnswer !== null || mcqReview) return;
 
@@ -118,15 +148,20 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             if (explanation) explanation.style.display = "block";
             const visual = document.getElementById("visual-answer");
             if (visual) visual.style.display = "block";
+            showPersonalMCQ(q, document.querySelector("#quiz-container .bookmark-row"));
 
-            if (selected === correct) {
+            const correct = q.attemptKey?.choices[0] ?? (!q.attemptKey ? q.answerIndex : null);
+            if (correctMCQResponse(q, selected)) {
                 btn.classList.add("correct");
                 score++; 
                 document.getElementById("stats-tracker").innerText = 
-                    `Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | Score: ${score}`;
-            } else {
+                    `Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | Score: ${score} · ${scoringModeLabel()}`;
+            } else if (allBtns[correct]) {
                 btn.classList.add("incorrect");
                 allBtns[correct].classList.add("correct"); 
+            } else {
+                const pending = document.getElementById("pending-selection-status");
+                if (pending) pending.textContent = pendingSelectionMessage;
             }
             updateQuestionMapUI();
             saveCurrentSession();
@@ -168,7 +203,8 @@ function showFinalScore(container, restored = false) {
     mcqReview = false;
     const answered = answeredMCQCount();
     const unanswered = activeQuestions.length - answered;
-    if (!restored && unanswered === 0) saveBestResult();
+    if (!restored && mcqAttempt?.mode === "personal") mcqScoring.savePersonalResult(mixedPracticeCounts());
+    else if (!restored && unanswered === 0) saveBestResult();
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
     document.getElementById("progress-fill").style.width = (answered / activeQuestions.length * 100) + "%";
@@ -178,6 +214,7 @@ function showFinalScore(container, restored = false) {
     document.getElementById("review-controls").style.display = "none";
 
     let percentage = Math.round((score / activeQuestions.length) * 100);
+    const recorded = mcqAttempt?.completedResult;
 
     // Time summary
     const avg = Math.round(elapsedSeconds / activeQuestions.length);
@@ -187,7 +224,10 @@ function showFinalScore(container, restored = false) {
     container.innerHTML = `
         <div class="score-board">
             <h2>Practice finished</h2>
-            ${mixedPractice() ? mixedPracticeResults() : questionOnlyPractice() ? "" : `<p class="results-score">${chosenQuiz.provisionalAnswers ? "Provisional practice score" : "Final score"}: ${score} / ${activeQuestions.length}</p>
+            <p class="search-meta">${scoringModeLabel()}</p>
+            ${mcqAttempt?.keys.some(key => key.source === "invalidated") ? '<p>Questions with changed grading identities are ungraded and marked for review.</p>' : ""}
+            ${recorded ? `<p class="results-score">Recorded score before bank update: ${recorded.score} / ${recorded.of}</p>`
+                : mixedPractice() ? mixedPracticeResults() : questionOnlyPractice() ? "" : `<p class="results-score">${chosenQuiz.provisionalAnswers ? "Provisional practice score" : "Final score"}: ${score} / ${activeQuestions.length}</p>
             <p class="results-percentage">You scored ${percentage}%</p>`}
             ${mixedPractice() ? "" : `<p>${answered} answered · ${unanswered} unanswered</p>`}
             <div class="time-summary">
@@ -275,11 +315,26 @@ function showFinalScore(container, restored = false) {
                     <p class="start-text">The timer starts when you press Start. It pauses automatically if you leave this tab.</p>
                     ${usesPreviewControls() ? "" : `<p class="start-text">${chosenQuiz.provisionalAnswers ? "AI-assisted answers for study reference." : "Some answers are AI-assisted. double-check answers."}</p>`}
                     ${partialPaperNotice(chosenQuiz)}
+                    ${incompatibleScoringSave ? '<p class="progress-notice">The saved scoring keys could not be restored. Your progress is still saved.</p>' : ""}
+                    <fieldset class="mcq-scoring-selector">
+                        <legend>Scoring mode</legend>
+                        <div class="mcq-segments">
+                            <label><input type="radio" name="mcq-scoring-mode" value="neptewne"><span>Neptewne keys</span></label>
+                            <label><input type="radio" name="mcq-scoring-mode" value="personal"><span>Personal keys</span></label>
+                        </div>
+                        <output aria-live="polite"></output>
+                    </fieldset>
                     <button class="nav-btn start-btn" onclick="beginQuiz()">Start</button>
                 </div>`;
+            mcqScoring.setupSelector(document.querySelector(".mcq-scoring-selector"), chosenQuiz, activeQuestions);
         }
 
         function beginQuiz() {
+            if (incompatibleScoringSave && !confirm("Start a new attempt and replace the saved attempt?")) return;
+            incompatibleScoringSave = false;
+            const mode = document.querySelector('input[name="mcq-scoring-mode"]:checked').value;
+            mcqAttempt = mcqScoring.create(mode, chosenQuiz, activeQuestions);
+            activeQuestions = mcqScoring.apply(activeQuestions, mcqAttempt);
             mcqStage = "active";
             document.getElementById("question-map").style.display = "";
             document.querySelector(".nav-controls").style.display = "";
@@ -296,7 +351,8 @@ function showFinalScore(container, restored = false) {
 function saveBestResult() {
     try {
         // Skip provisional keys and papers whose question count may change.
-        if (typeof chosenQuiz === "undefined" || chosenQuiz.status === "progress" || usesPreviewControls() || chosenQuiz.provisionalAnswers) return;
+        if (typeof chosenQuiz === "undefined" || chosenQuiz.status === "progress" || usesPreviewControls() || chosenQuiz.provisionalAnswers ||
+            mcqAttempt?.mode === "personal" || (mcqAttempt && activeQuestions.some(q => !gradablePreviewQuestion(q)))) return;
         const time = (typeof elapsedSeconds !== "undefined") ? elapsedSeconds : null;
         const key = "mbbsquiz:" + chosenQuiz.id;
         const old = JSON.parse(localStorage.getItem(key));

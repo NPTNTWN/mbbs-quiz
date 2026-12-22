@@ -42,7 +42,7 @@ function writtenAnswer(key, answer, visual) {
     const panel = !content.trim()
         ? '<div class="written-answer answer-pending">Model answer pending</div>'
         : '<div class="written-answer answer-model"><strong class="answer-label">MODEL ANSWER</strong>' + writtenAnswerMarkup(content) + "</div>";
-    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? panel + renderVisualExplanation(visual) : "");
+    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? '<div class="personal-written-shared">' + panel + renderVisualExplanation(visual) + "</div>" : "");
 }
 
 function toggleWrittenAnswer(key) {
@@ -107,11 +107,17 @@ function renderWritten() {
         q.subquestions.forEach(function (sub, index) {
             html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer, sub.visualExplanation)}</div>`;
         });
-    } else html += writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
+    }
+    html += writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
     container.innerHTML = html;
-    savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "written", q);
+    const context = { paper: chosenQuiz, mode: "written", question: q, index: writtenIndex };
+    const row = savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "written", q);
+    personalAnswers.attach(row, context, container.querySelector(":scope > .personal-written-shared"));
     container.querySelectorAll(".written-subquestion > p").forEach((title, index) => {
-        savedQuestions.attach(title, chosenQuiz, "written", q, q.subquestions[index]);
+        const block = title.parentElement;
+        const part = q.subquestions[index];
+        const row = savedQuestions.attach(title, chosenQuiz, "written", q, part);
+        personalAnswers.attach(row, { ...context, part }, block.querySelector(".personal-written-shared"));
     });
 }
 

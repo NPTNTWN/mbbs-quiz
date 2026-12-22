@@ -92,6 +92,7 @@ let pendingWritten = null;
 let mcqReview = false;
 let writtenReview = false;
 let savedLastMode = "mcq";
+let incompatibleScoringSave = false;
 
 function bankSignature(bank) {
     const text = JSON.stringify(bank);
@@ -208,11 +209,17 @@ function readSession(mode, bank) {
             value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
             typeof value.paused !== "boolean") return null;
         if (mode === "mcq") {
+            if (value.scoring !== undefined) return readScoredSession(value, bank, !!(migration || previous));
             const mixed = mixedPractice(bank);
             // Dev.8 used this bank ungraded; dev.9 used it in mixed mode.
             const previousMixed = previous && chosenQuiz.id === "micro2023" &&
                 value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
-            const priorUngraded = migration?.ungraded;
+            // The private Gynecology banks are unchanged; only their scoring mode changed.
+            const legacyUngradedGyne = !previous && mixed && value.scoreMode === undefined &&
+                value.bank === bankSignature(bank) && chosenQuiz.status === "preview" &&
+                chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview &&
+                ["gyob2020a", "gyob2021a"].includes(chosenQuiz.id);
+            const priorUngraded = migration?.ungraded || legacyUngradedGyne;
             const expectedScoreMode = priorPending || previousMixed || (mixed && !previous && !priorUngraded) ? "mixed" : undefined;
             if (value.scoreMode !== expectedScoreMode) return null;
             if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
@@ -235,12 +242,38 @@ function readSession(mode, bank) {
             const ids = bank.map(q => q.id);
             if (!Object.keys(value.visited).every(id => ids.includes(id) && value.visited[id] === true)) return null;
             const keys = [];
-            bank.forEach((q, i) => { if (q.type === "case" && q.subquestions?.length) q.subquestions.forEach((sub, j) => keys.push("sub-" + i + "-" + j)); else keys.push("question-" + i); });
+            bank.forEach((q, i) => {
+                keys.push("question-" + i);
+                if (q.type === "case" && q.subquestions?.length) q.subquestions.forEach((sub, j) => keys.push("sub-" + i + "-" + j));
+            });
             if (!Object.keys(value.revealed).every(key => keys.includes(key) && typeof value.revealed[key] === "boolean")) return null;
         }
         if (value.stage === "active" && value.index >= bank.length) return null;
         return value;
     } catch (e) { return null; }
+}
+function readScoredSession(value, bank, migrated) {
+    const scoring = mcqScoring.restore(value.scoring, chosenQuiz, bank, migrated);
+    if (!scoring || (value.stage === "active" && value.index >= bank.length)) return null;
+    const scoredBank = mcqScoring.apply(bank, scoring);
+    const choices = usesPreviewControls() || scoring.mode === "personal";
+    if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
+        !value.answers.every((answer, i) => validSavedAnswer(answer, bank[i], choices)) ||
+        !Array.isArray(value.times) || value.times.length !== bank.length ||
+        !value.times.every(t => Number.isInteger(t) && t >= 0) ||
+        !Number.isInteger(value.score) || value.score < 0 || value.score > bank.length) return null;
+    if (value.drafts !== undefined && (!choices || !Array.isArray(value.drafts) ||
+        value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
+            draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
+    const restoredScore = mcqSessionScore(value.answers, scoredBank);
+    if (!migrated && value.score !== restoredScore) return null;
+    if (migrated && value.stage === "complete" && !scoring.completedResult &&
+        scoring.keys.some(key => key.source === "invalidated")) {
+        const of = value.scoring.keys.filter(key => key.choices.length).length;
+        if (value.score > of) return null;
+        scoring.completedResult = { score: value.score, of };
+    }
+    return { ...value, bank: bankSignature(bank), score: restoredScore, scoring };
 }
 function mcqSessionScore(answers, bank, pending = []) {
     return answers.reduce((total, answer, i) => total + Number(!pending.includes(i) && (!usesPreviewControls() || gradablePreviewQuestion(bank[i])) &&
@@ -255,7 +288,8 @@ function saveCurrentSession() {
             index: currentQuestionIndex, answers: activeQuestions.map(q => q.userAnswer), score: score,
             elapsed: elapsedSeconds, times: questionSeconds, paused: isPaused };
         if (mixedPractice()) data.scoreMode = "mixed";
-        if (usesPreviewControls()) data.drafts = activeQuestions.map(q => q.draftChoices?.length ? q.draftChoices : null);
+        if (mcqAttempt) data.scoring = mcqAttempt;
+        if (usesMCQChoiceControls()) data.drafts = activeQuestions.map(q => q.draftChoices?.length ? q.draftChoices : null);
     } else {
         if (pendingWritten || writtenStage === "start" || typeof writtenQuestionBank === "undefined") return;
         data = { schema: SESSION_SCHEMA, bank: writtenBankSignature(writtenQuestionBank), stage: writtenStage,
@@ -271,6 +305,12 @@ function initializeSavedMCQ() {
     pendingMCQ = readSession("mcq", myQuestionBank);
     try { savedLastMode = localStorage.getItem("mbbsquiz:lastmode:" + chosenQuiz.id) || "mcq"; } catch (e) {}
     if (pendingMCQ) continueSaved();
+    else {
+        try {
+            incompatibleScoringSave = JSON.parse(localStorage.getItem(sessionKey("mcq")))?.scoring !== undefined;
+        } catch { /* A malformed legacy save cannot supply a scoring snapshot. */ }
+        if (incompatibleScoringSave) showStartScreen();
+    }
 }
 function initializeSavedWritten() {
     pendingWritten = readSession("written", writtenQuestionBank);
@@ -282,7 +322,9 @@ function initializeSavedWritten() {
 function continueSaved() {
     if (practiceMode === "mcq") {
         const data = pendingMCQ; pendingMCQ = null;
-        activeQuestions = myQuestionBank.map((q, i) => ({ ...q, userAnswer: data.answers[i], draftChoices: data.drafts?.[i] || [] }));
+        mcqAttempt = data.scoring ?? null;
+        activeQuestions = mcqScoring.apply(myQuestionBank, mcqAttempt)
+            .map((q, i) => ({ ...q, userAnswer: data.answers[i], draftChoices: data.drafts?.[i] || [] }));
         currentQuestionIndex = data.index; score = data.score; questionSeconds = data.times.slice();
         elapsedSeconds = data.elapsed; isPaused = data.stage === "active"; mcqStage = data.stage; mcqReview = false;
         if (mcqStage === "complete") showFinalScore(document.getElementById("quiz-container"), true);
@@ -306,7 +348,7 @@ function resetPracticeMode() {
     document.getElementById("progress-fill").style.width = "0%";
     document.getElementById("review-controls").style.display = "none";
     if (practiceMode === "mcq") {
-        pendingMCQ = null; mcqStage = "start"; mcqReview = false; score = 0; currentQuestionIndex = 0; questionSeconds = [];
+        pendingMCQ = null; incompatibleScoringSave = false; mcqStage = "start"; mcqReview = false; score = 0; currentQuestionIndex = 0; questionSeconds = [];
         startQuiz();
     } else {
         pendingWritten = null; writtenStage = "start"; writtenReview = false; writtenIndex = 0; writtenVisited = {}; writtenRevealed = {};

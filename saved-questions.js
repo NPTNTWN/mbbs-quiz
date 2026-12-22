@@ -178,6 +178,7 @@ const savedQuestions = (() => {
                 refreshButtons();
             } else status.textContent = "Bookmark could not be updated.";
         });
+        return row;
     }
 
     function initPage() {

@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { version: "12.11.0" };
+const appInfo = { version: "12.12.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -143,6 +143,30 @@ function displayMCQOption(option, question, index) {
 
 function mcqAnswerIndices(question) {
   return question.answerIndices || (Number.isInteger(question.answerIndex) ? [question.answerIndex] : []);
+}
+
+function isMultipleAnswer(question) {
+  return !!question.requiredChoices || question.multipleAnswers === true;
+}
+
+function validPreviewChoices(choices, question, confirmed) {
+  if (!isMultipleAnswer(question) || !Array.isArray(choices)) return false;
+  const count = choices.length;
+  const fixed = question.requiredChoices;
+  return (fixed ? (confirmed ? count === fixed : count <= fixed) : (!confirmed || count > 0)) &&
+    new Set(choices).size === count &&
+    choices.every(index => Number.isInteger(index) && index >= 0 && index < question.options.length);
+}
+
+function validMCQKey(choices, question) {
+  return isMultipleAnswer(question) ? validPreviewChoices(choices, question, true)
+    : Array.isArray(choices) && choices.length === 1 &&
+      Number.isInteger(choices[0]) && choices[0] >= 0 && choices[0] < question.options.length;
+}
+
+function validNeptewneKey(question) {
+  const choices = mcqAnswerIndices(question);
+  return question.answerStatus !== "pending" && validMCQKey(choices, question) ? choices : [];
 }
 
 function mcqAnswerLetters(question) {

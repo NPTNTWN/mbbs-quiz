@@ -4,11 +4,8 @@ function usesPreviewControls() {
         (chosenQuiz.provisionalAnswers === true && chosenQuiz.scorePreview === true);
 }
 
-function isMultipleAnswer(question) {
-    return !!question.requiredChoices || question.multipleAnswers === true;
-}
-
 function gradablePreviewQuestion(question) {
+    if (question.attemptKey) return question.attemptKey.choices.length > 0;
     if (question.answerStatus === "pending") return false;
     return isMultipleAnswer(question)
         ? validPreviewChoices(question.answerIndices, question, true)
@@ -16,19 +13,25 @@ function gradablePreviewQuestion(question) {
 }
 
 function previewReadiness(bank = activeQuestions) {
-    if (!chosenQuiz.scorePreview || !bank.some(gradablePreviewQuestion)) return "ungraded";
+    if ((!bank[0]?.attemptKey && !chosenQuiz.scorePreview) || !bank.some(gradablePreviewQuestion)) return "ungraded";
     return bank.every(gradablePreviewQuestion) ? "complete" : "mixed";
 }
 
 function mixedPractice(bank = activeQuestions) {
-    return usesPreviewControls() && previewReadiness(bank) === "mixed";
+    return !!(usesPreviewControls() || bank[0]?.attemptKey) && previewReadiness(bank) === "mixed";
 }
 
 function questionOnlyPractice(bank = activeQuestions) {
-    return usesPreviewControls() && previewReadiness(bank) === "ungraded";
+    return !!(usesPreviewControls() || bank[0]?.attemptKey) && previewReadiness(bank) === "ungraded";
 }
 
 function correctMCQResponse(question, response) {
+    if (question.attemptKey) {
+        const choices = question.attemptKey.choices;
+        if (!isMultipleAnswer(question)) return choices.length === 1 && response === choices[0];
+        return validPreviewChoices(response, question, true) && response.length === choices.length &&
+            response.every(index => choices.includes(index));
+    }
     if (question.answerStatus === "pending") return false;
     if (!isMultipleAnswer(question)) return Number.isInteger(response) && response === question.answerIndex;
     return validPreviewChoices(response, question, true) &&
@@ -42,7 +45,12 @@ function updatePreviewNotice(mode) {
     notice.hidden = !usesPreviewControls();
     const prefix = chosenQuiz.status === "preview" ? "Local preview · " : "";
     if (!notice.hidden) notice.textContent = prefix + (mode === "mcq"
-        ? chosenQuiz.sourceReferenceKeys
+        ? mcqAttempt?.mode === "personal"
+            ? "Personal keys with Neptewne fallback. " +
+                (chosenQuiz.sourceReferenceKeys ? "Neptewne reference keys are unofficial. " :
+                    chosenQuiz.provisionalAnswers || chosenQuiz.reviewedStudyAnswers ? "Neptewne fallback keys are provisional. " : "") +
+                "Questions without a key are ungraded."
+        : chosenQuiz.sourceReferenceKeys
             ? "Unofficial reference keys from source PDFs. " +
                 (mixedPractice() ? "Pending keys are excluded from the score." : "Provisional scoring.")
             : chosenQuiz.reviewedStudyAnswers
@@ -75,7 +83,8 @@ function mixedPracticeCounts() {
 
 function mixedPracticeResults() {
     const c = mixedPracticeCounts();
-    return `<p class="results-score">Provisional score: ${c.correct}/${c.gradable} (${(100 * c.correct / c.gradable).toFixed(1)}%)</p>
+    const label = mcqAttempt?.mode === "personal" ? "Final score" : "Provisional score";
+    return `<p class="results-score">${label}: ${c.correct}/${c.gradable} (${(100 * c.correct / c.gradable).toFixed(1)}%)</p>
         <p>Gradable questions: ${c.correct} correct · ${c.incorrect} incorrect · ${c.unanswered} unanswered</p>
         <p>Pending keys: ${c.pending} (${c.pendingAnswered} answered · ${c.pending - c.pendingAnswered} unanswered)</p>`;
 }
@@ -104,7 +113,8 @@ function pendingAnswerNotice(answered) {
 function previewOptions(q) {
     const selected = isMultipleAnswer(q) ? q.userAnswer || q.draftChoices || [] : [q.userAnswer];
     const locked = mcqReview || q.userAnswer !== null;
-    const correct = !questionOnlyPractice() && gradablePreviewQuestion(q) && q.userAnswer !== null ? mcqAnswerIndices(q) : [];
+    const correct = !questionOnlyPractice() && gradablePreviewQuestion(q) && q.userAnswer !== null
+        ? q.attemptKey?.choices ?? mcqAnswerIndices(q) : [];
     const pending = !gradablePreviewQuestion(q) ? pendingAnswerNotice(q.userAnswer !== null) : "";
     const options = q.options.map((option, index) => {
         const feedback = correct.includes(index) ? " correct" : correct.length && selected.includes(index) ? " incorrect" : "";
@@ -126,10 +136,10 @@ function previewSelectionCount(question, selected) {
 
 function selectPreviewOption(button, index) {
     const q = activeQuestions[currentQuestionIndex];
-    if (!usesPreviewControls() || mcqReview || q.userAnswer !== null) return;
+    if (!usesMCQChoiceControls() || mcqReview || q.userAnswer !== null) return;
     if (!isMultipleAnswer(q)) {
         q.userAnswer = index;
-        lockPreviewOptions(button);
+        lockPreviewOptions();
     } else {
         const selected = q.draftChoices ||= [];
         const existing = selected.indexOf(index);
@@ -145,7 +155,7 @@ function selectPreviewOption(button, index) {
 
 function confirmPreviewSelection() {
     const q = activeQuestions[currentQuestionIndex];
-    if (!usesPreviewControls() || mcqReview || q.userAnswer !== null ||
+    if (!usesMCQChoiceControls() || mcqReview || q.userAnswer !== null ||
         !validPreviewChoices(q.draftChoices, q, true)) return;
     q.userAnswer = q.draftChoices;
     q.draftChoices = [];
@@ -155,44 +165,24 @@ function confirmPreviewSelection() {
     saveCurrentSession();
 }
 
-function lockPreviewOptions(button) {
+function lockPreviewOptions() {
     const question = activeQuestions[currentQuestionIndex];
-    if (!questionOnlyPractice() && gradablePreviewQuestion(question)) {
-        if (correctMCQResponse(question, question.userAnswer)) score++;
-        loadQuestion();
-        document.getElementById("next-btn").focus({ preventScroll: true });
-        return;
-    }
-    const pendingStatus = document.getElementById("pending-selection-status");
-    if (pendingStatus) pendingStatus.textContent = pendingSelectionMessage;
-    if (button) button.setAttribute("aria-pressed", "true");
-    document.querySelectorAll(".option-btn").forEach(option => option.disabled = true);
-    document.getElementById("stats-tracker").textContent =
-        `Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | ${previewStats()}`;
-    document.getElementById("progress-fill").style.width = answeredMCQCount() / activeQuestions.length * 100 + "%";
-    updateQuestionMapUI();
+    if (!questionOnlyPractice() && gradablePreviewQuestion(question) && correctMCQResponse(question, question.userAnswer)) score++;
+    loadQuestion();
     document.getElementById("next-btn").focus({ preventScroll: true });
 }
 
-function validPreviewChoices(choices, question, confirmed) {
-    if (!isMultipleAnswer(question) || !Array.isArray(choices)) return false;
-    const count = choices.length;
-    const fixed = question.requiredChoices;
-    return (fixed ? (confirmed ? count === fixed : count <= fixed) : (!confirmed || count > 0)) &&
-        new Set(choices).size === choices.length &&
-        choices.every(index => Number.isInteger(index) && index >= 0 && index < question.options.length);
-}
-
-function validSavedAnswer(answer, question) {
+function validSavedAnswer(answer, question, choiceControls = usesPreviewControls()) {
     if (answer === null) return true;
-    if (usesPreviewControls() && isMultipleAnswer(question)) return validPreviewChoices(answer, question, true);
+    if (choiceControls && isMultipleAnswer(question)) return validPreviewChoices(answer, question, true);
     return Number.isInteger(answer) && answer >= 0 && answer < question.options.length;
 }
 
 function previewExplanation(question) {
     const provisional = chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview && !chosenQuiz.reviewedStudyAnswers;
     if ((!chosenQuiz.reviewedStudyAnswers && !provisional) || (!mcqReview && (questionOnlyPractice() || question.userAnswer === null))) return "";
-    if (!gradablePreviewQuestion(question) && mixedPractice()) return "";
+    if (question.attemptKey?.source === "personal" && !mcqScoring.official(question).length) return "";
+    if (!gradablePreviewQuestion({ ...question, attemptKey: null }) && mixedPractice()) return "";
     const selected = mcqAnswerIndices(question);
     const caption = selected.length
         ? (provisional

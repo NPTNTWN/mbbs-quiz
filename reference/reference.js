@@ -6,7 +6,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
     const labels = { analysis: "Analysis", lectures: "Lectures" };
     const subjectConfig = referenceConfig?.subjects?.[paper.subject];
     const allowFixtures = localDevelopment && /^\d+\.\d+\.\d+-dev\.\d+$/.test(appInfo.version);
-    const releaseAnalysis = appInfo.version === "12.11.0";
+    const releaseAnalysis = appInfo.version === "12.12.0";
     const referenceLoads = new Map();
     const views = await Promise.all(Object.entries(labels).map(async ([key, label]) => {
         const settings = subjectConfig?.[key];
