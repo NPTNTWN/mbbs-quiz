@@ -5,25 +5,44 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
     const navState = paperNavigation(paper.id);
     const labels = { analysis: "Analysis", lectures: "Lectures" };
     const subjectConfig = referenceConfig?.subjects?.[paper.subject];
+    const allowFixtures = localDevelopment && /^\d+\.\d+\.\d+-dev\.\d+$/.test(appInfo.version);
+    const releaseAnalysis = appInfo.version === "12.11.0";
+    const referenceLoads = new Map();
     const views = await Promise.all(Object.entries(labels).map(async ([key, label]) => {
         const settings = subjectConfig?.[key];
         if (referenceConfig?.enabled?.[key] !== true || settings?.enabled !== true) return null;
         if (key === "analysis") {
+            if (!allowFixtures && !releaseAnalysis) return null;
             const surgery = paper.subject === "Surgery II";
-            const useRepeats = surgery && settings.repeatedQuestions === true && typeof settings.repeatsFile === "string";
-            const [ranking, factory, data] = await Promise.all([
-                settings.highYieldRanking === true && loadReferenceData(surgery ? "reference/analysis/surgery-ii.js" : settings.rankingFile),
+            const useRanking = settings.highYieldRanking === true;
+            const useRepeats = settings.repeatedQuestions === true && !!(settings.repeatsFile || settings.projectionFile);
+            if (!useRanking && !useRepeats) return null;
+            const projection = settings.projectionFile ? Promise.all([
+                loadReferenceData(settings.projectionFile), loadReferenceData(settings.dataFile)
+            ]).then(([project, source]) => typeof project === "function" ? project(source) : null).catch(() => null) : null;
+            const [ranking, factory, data, projected] = await Promise.all([
+                !projection && useRanking && loadReferenceData(surgery ? "reference/analysis/surgery-ii.js" : settings.rankingFile),
                 useRepeats && loadReferenceData("reference/analysis/repeated-questions.js"),
-                useRepeats && loadReferenceData(settings.repeatsFile)
+                !projection && useRepeats && loadReferenceData(settings.repeatsFile),
+                projection
             ]);
-            const ranked = validRanking(ranking, surgery) ? buildRanking(ranking, surgery) : null;
-            const compose = typeof factory === "function" && factory(data, setPressed, navState);
+            const rankingData = projection ? projected?.ranking : validRanking(ranking, surgery) && ranking;
+            const totals = rankingData?.totals ?? (surgery
+                ? { Overall: 600, MCQ: 240, Written: 360 } : { Overall: 700, MCQ: 60, Written: 640 });
+            const ranked = useRanking && rankingData ? buildRanking(rankingData, totals) : null;
+            const compose = typeof factory === "function" && factory(projection ? projected?.repeats : data, setPressed, navState);
             const content = compose ? compose(ranked) : ranked;
             if (content && (!compose || !ranked)) navState.state.module = ranked ? "ranking" : "repeats";
             return content ? { key, label, content } : null;
         }
+        const catalogueFile = subjectConfig.analysis?.dataFile;
+        if ((allowFixtures || releaseAnalysis) && settings.useAnalysisCatalogue && typeof catalogueFile === "string") {
+            const source = await loadReferenceData(catalogueFile).catch(() => null);
+            const catalogue = lectureCatalogue(source?.catalogue?.lectures);
+            if (catalogue) return { key, label, ...catalogue };
+        }
         let data = settings.data;
-        const dataFile = settings.dataFile;
+        const dataFile = settings.dataFile ?? (allowFixtures ? settings.developmentFixture : undefined);
         if (data === undefined && typeof dataFile === "string") {
             data = await loadReferenceData(dataFile).catch(() => null);
         }
@@ -80,7 +99,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
         referenceButtons.set(view.key, button);
         pauseActions.appendChild(makeButton(view));
     }
-    pauseCard.appendChild(pauseActions);
+    pauseCard.insertBefore(pauseActions, pauseCard.querySelector(".pause-home-actions"));
 
     practiceButtons.mcq.hidden = !paper.file;
     practiceButtons.written.hidden = !writtenAvailable;
@@ -129,10 +148,12 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             count.className = "lecture-count";
             count.textContent = " (" + view.titles.length + ")";
             heading.appendChild(count);
-            if (view.ongoing) {
+            if (view.ongoing || view.provisional?.size) {
                 const status = document.createElement("span");
                 status.className = "lecture-status";
-                status.textContent = "Ongoing";
+                status.textContent = view.provisional?.size
+                    ? (view.titles.length - view.provisional.size) + " confirmed · " + view.provisional.size + " provisional"
+                    : "Ongoing";
                 heading.appendChild(status);
             }
         }
@@ -147,6 +168,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             number.textContent = String(index + 1).padStart(2, "0");
             const label = document.createElement("span");
             label.textContent = title;
+            if (view.provisional?.has(index)) markProvisional(label);
             item.append(number, label);
             const group = view.groups?.find(section => section.start === index + 1);
             if (!group) return [item];
@@ -183,7 +205,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
     }
 
     function loadReferenceData(path) {
-        return new Promise(resolve => {
+        if (!referenceLoads.has(path)) referenceLoads.set(path, new Promise(resolve => {
             const script = document.createElement("script");
             script.src = releaseAsset(path);
             const finish = data => {
@@ -194,7 +216,29 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             script.onload = () => finish(script.referenceData);
             script.onerror = () => finish(null);
             document.head.appendChild(script);
-        });
+        }));
+        return referenceLoads.get(path);
+    }
+
+    function lectureCatalogue(lectures) {
+        if (!Array.isArray(lectures) || !lectures.length || !lectures.every((lecture, index) =>
+            lecture?.id === String(index + 1).padStart(2, "0") &&
+            typeof lecture.title === "string" && lecture.title.trim() &&
+            typeof lecture.clinicalGroup === "string" && lecture.clinicalGroup.trim() &&
+            ["confirmed", "provisional"].includes(lecture.status))) return null;
+        const groups = [], provisional = new Set();
+        for (const [index, lecture] of lectures.entries()) {
+            if (lecture.status === "provisional") provisional.add(index);
+            if (lecture.clinicalGroup !== groups.at(-1)?.name) groups.push({ start: index + 1, name: lecture.clinicalGroup });
+        }
+        return { titles: lectures.map(lecture => lecture.title), groups, provisional };
+    }
+
+    function markProvisional(label) {
+        const badge = document.createElement("em");
+        badge.className = "reference-provisional";
+        badge.textContent = "Provisional";
+        label.append(" ", badge);
     }
 
     function validRanking(data, surgery) {
@@ -225,7 +269,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             : mcq === 60 && written === 640);
     }
 
-    function buildRanking({groups, coverage: sourceCoverage, methodology}, surgery) {
+    function buildRanking({groups, coverage: sourceCoverage, methodology, qualifications = [], flagged = []}, totals) {
         const region = document.createElement("div");
         region.className = "surgery-ranking";
         region.hidden = true;
@@ -263,7 +307,10 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
         const methodologyPanel = region.lastElementChild;
         add(methodologyPanel, "p", "The longest bar marks the highest weight in this filter. Percentages show shares of all historical marks in the filter.");
         add(region, "p", "Historical weights are not predictions of future examinations.").className = "ranking-caption";
-        const totals = surgery ? { Overall: 600, MCQ: 240, Written: 360 } : { Overall: 700, MCQ: 60, Written: 640 };
+        for (const note of qualifications) add(methodologyPanel, "p", note);
+        for (const [label, ids] of flagged) {
+            if (ids.length) add(methodologyPanel, "p", label + " (" + ids.length + ") · " + ids.join(", "));
+        }
         for (const metric of Object.keys(totals)) {
             const button = add(controls, "button", metric);
             button.type = "button";
@@ -275,27 +322,30 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             const marks = g => metric === "Overall" ? g.mcq + g.written : g[metric.toLowerCase()];
             const sorted = [...groups].sort((a, b) => marks(b) - marks(a));
             const mapped = sorted.filter(g => g.chapters.length);
-            const share = n => (100 * n / totals[metric]).toFixed(1) + "%";
+            const share = n => (totals[metric] ? 100 * n / totals[metric] : 0).toFixed(1) + "%";
             historical.textContent = totals[metric];
             coverage.textContent = share(mapped.slice(0, 6).reduce((n,g) => n + marks(g), 0));
             for (const section of [list, zeros, unmatched]) section.replaceChildren();
             zeroSection.hidden = !mapped.some(group => marks(group) === 0);
-            const unclassified = sorted.filter(group => !group.chapters.length && marks(group) > 0);
+            const unclassified = sorted.filter(group => !group.chapters.length && (marks(group) > 0 || group.unmatchedItems?.[metric]));
             unmatched.hidden = !unclassified.length;
             for (const group of unclassified) {
                 const row = add(unmatched, "p");
-                row.textContent = group.title + " · " + share(marks(group)) + " · " + marks(group) + (marks(group) === 1 ? " mark" : " marks");
+                const count = group.unmatchedItems?.[metric];
+                row.textContent = group.title + " · " + share(marks(group)) + " · " + marks(group) + (marks(group) === 1 ? " mark" : " marks") +
+                    (count ? " · " + count + (count === 1 ? " item" : " items") : "");
             }
             for (const group of mapped) {
                 const section = marks(group) ? list : zeros;
                 const row = add(section, "li");
                 add(row, "span", group.chapters.map(n => String(n).padStart(2, "0")).join("\u2013") || "\u2014");
-                add(row, "span", group.title);
+                const title = add(row, "span", group.title);
+                if (group.provisional) markProvisional(title);
                 add(row, "strong", share(marks(group)));
                 add(row, "small", marks(group) + (marks(group) === 1 ? " mark" : " marks"));
                 const bar = add(row, "i");
                 bar.setAttribute("aria-hidden", "true");
-                bar.style.width = (100 * marks(group) / marks(sorted[0])) + "%";
+                bar.style.width = (marks(sorted[0]) ? 100 * marks(group) / marks(sorted[0]) : 0) + "%";
             }
         }
         render(Object.keys(totals).includes(navState.state.rankingFilter) ? navState.state.rankingFilter : "Overall");

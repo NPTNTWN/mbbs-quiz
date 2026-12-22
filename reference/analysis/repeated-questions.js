@@ -1,5 +1,12 @@
+// The shared reference loader evaluates this factory only in private development.
 document.currentScript.referenceData = function buildRepeatedQuestions(data, setPressed, navState) {
-    if (data?.subject !== "Surgery II" || data.revision !== 2 || data.status !== "complete" ||
+    const internalMedicine = data?.subject === "Internal Medicine II";
+    const mapped = (internalMedicine || data?.subject === "Obstetrics & Gynecology") &&
+        data.revision === 1 && data.status === "provisional";
+    const writtenLocator = internalMedicine ? /^(noun|brief|case)-[1-9]\d*$/ : mapped
+        ? /^(definition|short|long|case)-[1-9]\d*$/ : /^(short|long|case)-[1-9]\d*$/;
+    const surgery = data?.subject === "Surgery II" && data.revision === 2 && data.status === "complete";
+    if ((!mapped && !surgery) ||
         !Array.isArray(data.groups) || !Array.isArray(data.papers) || !data.papers.length) return null;
     const papers = new Map();
     for (const p of data.papers) {
@@ -15,12 +22,15 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         const locators = new Set();
         for (const r of g.refs) {
             if (!r || !papers.has(r.paperId) ||
+                (mapped && !["exact", "equivalent"].includes(r.matchType)) ||
+                (r.page != null && (!Number.isInteger(r.page) || r.page < 1)) ||
+                (r.paragraph != null && (!Number.isInteger(r.paragraph) || r.paragraph < 1)) ||
                 (r.scope != null && typeof r.scope !== "string") ||
                 (r.variant != null && (typeof r.variant !== "string" || !r.variant.trim()))) return null;
             if (r.type === "MCQ") {
-                if (!(Number.isInteger(r.locator) && r.locator >= 1 && r.locator <= 40) &&
+                if (!(Number.isInteger(r.locator) && r.locator >= 1 && r.locator <= (internalMedicine ? 30 : mapped ? 50 : 40)) &&
                     !(r.paperId === "surg2015b" && ["36(a)", "36(b)"].includes(r.locator))) return null;
-            } else if (r.type !== "Written" || typeof r.locator !== "string" || !/^(short|long|case)-[1-9]\d*$/.test(r.locator)) return null;
+            } else if (r.type !== "Written" || typeof r.locator !== "string" || !writtenLocator.test(r.locator)) return null;
             const key = [r.paperId, r.type, r.locator].join("/");
             if (locators.has(key)) return null;
             locators.add(key);
@@ -36,7 +46,9 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
     }
     const region = document.createElement("section");
     region.className = "surgery-repeats";
+    const overall = mapped ? "Overall" : "All";
     add(region, "h4", "Repeated Questions");
+    if (mapped) add(region, "p", data.coverage);
     if (!data.groups.length) {
         add(region, "p", "No repeated questions found in the reviewed papers.");
         return compose;
@@ -45,7 +57,7 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
     controls.setAttribute("role", "group");
     controls.setAttribute("aria-label", "Question type");
     const list = add(region, "div");
-    for (const type of ["All", "MCQ", "Written"]) {
+    for (const type of [overall, "MCQ", "Written"]) {
         const b = add(controls, "button", type);
         b.type = "button";
         b.className = "mode-btn";
@@ -78,7 +90,7 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         for (const b of controls.children) setPressed(b, b.textContent === type);
         list.replaceChildren();
         const visible = data.groups.map(group => {
-            const refs = group.refs.filter(r => type === "All" || r.type === type);
+            const refs = group.refs.filter(r => type === overall || r.type === type);
             return {group, refs, count: paperIds(refs).size};
         }).filter(item => item.count);
         visible.sort((a,b) => b.count - a.count || a.group.id.localeCompare(b.group.id, "en"));
@@ -87,16 +99,19 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
             const summary = add(details, "summary");
             add(summary, "strong", group.title);
             const active = paperIds(refs.filter(r => papers.get(r.paperId).active)).size;
-            const suffix = type === "All" ? "" : " in " + type + " / " + paperIds(group.refs).size + " overall";
+            const suffix = type === overall ? "" : " in " + type + " / " + paperIds(group.refs).size + " overall";
             add(summary, "small", count + (count === 1 ? " paper" : " papers") + suffix + " \u00b7 " + active + " in Neptewne");
             const reused = [...paperIds(refs)].filter(id => refs.filter(r => r.paperId === id).length > 1)
                 .map(id => papers.get(id).label);
             if (reused.length) add(details, "p", "Within-paper reuse: " + reused.join(", "));
+            if (mapped && group.note) add(details, "p", group.note);
+            if (internalMedicine && group.figureQualification) add(details, "p", "Text-only match · " + group.figureQualification);
             const items = add(details, "ul");
             for (const r of refs) {
-                const label = r.type === "MCQ" ? "Q" + r.locator : r.locator.replace("-", " ");
+                const locator = internalMedicine ? r.locator.toString().replace(/^noun-/, "definition-") : r.locator;
+                const label = r.type === "MCQ" ? "Q" + r.locator : locator.replace("-", " ");
                 const availability = papers.get(r.paperId).active ? "" : " · External";
-                const match = r.variant ? "Exact " + r.variant : "Equivalent";
+                const match = r.matchType === "exact" ? "Exact" : r.variant ? "Exact " + r.variant : "Equivalent";
                 add(items, "li", papers.get(r.paperId).label + " · " + r.type + " · " + label +
                     " · " + match + availability + (r.scope ? " (" + r.scope + ")" : ""));
             }
@@ -118,6 +133,7 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         add(definitions, "dt", term);
         add(definitions, "dd", description);
     }
-    render(["MCQ", "Written"].includes(navState.state.repeatFilter) ? navState.state.repeatFilter : "All");
+    if (mapped) add(guide, "small", data.methodology);
+    render(["MCQ", "Written"].includes(navState.state.repeatFilter) ? navState.state.repeatFilter : overall);
     return compose;
 };

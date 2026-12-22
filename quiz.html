@@ -5,11 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.10.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.10.0">
+    <script src="theme.js?v=12.11.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.11.0">
 </head>
 
-<body>
+<body class="quiz-page">
     <div class="container">
         <div class="appearance-bar"><button type="button" id="appearance-toggle" class="nav-btn icon-button" aria-label="Switch appearance">
                 <svg class="theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
@@ -21,7 +21,6 @@
 
         <div class="header">
             <h2 id="page-title">Loading...</h2>
-            <span id="stats-tracker" class="stats-text">Question 0/0 | Score: 0</span>
         </div>
 
         <div id="practice-modes" class="practice-modes" style="display:none" aria-label="Practice mode">
@@ -30,6 +29,7 @@
         </div>
 
         <div id="practice-content">
+            <div id="stats-tracker" class="stats-text">Question 0/0 | Score: 0</div>
             <!-- NEW: amber notice for papers that are not finished -->
             <div class="progress-notice" id="progress-notice" style="display:none"></div>
             <p class="academic-notice" id="preview-notice" hidden></p>
@@ -83,21 +83,24 @@
 
     <!-- TIMER block 2 of 2: delete this block if you did NOT add the timer -->
     <div class="pause-overlay" id="pause-overlay" onclick="if (event.target === this) resumeFromBackdrop()">
-        <div class="pause-card" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="practice-dialog-title"><div id="pause-content"></div></div>
+        <div class="pause-card" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="practice-dialog-title"><div id="pause-content"></div>
+            <div class="pause-home-actions"><a class="nav-btn pause-home" href="index.html" onclick="saveCurrentSession()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/></svg>Return to Home</a></div>
+        </div>
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="curriculum-data.js?v=12.10.0"></script>
-    <script src="quizzes.js?v=12.10.0"></script>
-    <script src="science-typography.js?v=12.10.0"></script>
-    <script src="preview.js?v=12.10.0"></script>
-    <script src="visual-explanations.js?v=12.10.0"></script>
-    <script src="app.js?v=12.10.0"></script>
-    <script src="written.js?v=12.10.0"></script>
-    <script src="session.js?v=12.10.0"></script>
-    <script src="quiz-header.js?v=12.10.0"></script>
-    <script defer src="reference/config.js?v=12.10.0"></script>
-    <script defer src="reference/reference.js?v=12.10.0"></script>
+    <script src="curriculum-data.js?v=12.11.0"></script>
+    <script src="quizzes.js?v=12.11.0"></script>
+    <script src="science-typography.js?v=12.11.0"></script>
+    <script src="preview.js?v=12.11.0"></script>
+    <script src="visual-explanations.js?v=12.11.0"></script>
+    <script src="saved-questions.js?v=12.11.0"></script>
+    <script src="app.js?v=12.11.0"></script>
+    <script src="written.js?v=12.11.0"></script>
+    <script src="session.js?v=12.11.0"></script>
+    <script src="quiz-header.js?v=12.11.0"></script>
+    <script defer src="reference/config.js?v=12.11.0"></script>
+    <script defer src="reference/reference.js?v=12.11.0"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 

@@ -11,7 +11,7 @@ const subjects = [
 ];
 
 // VERSION and AUTHOR: change the version to the date whenever you update the project
-const appInfo = { version: "12.10.0" };
+const appInfo = { version: "12.11.0" };
 // Floating quiz header: 0 = disabled, 1 = auto-hide, 2 = always visible below the original header.
 const FLOATING_HEADER_MODE = 1;
 
@@ -30,9 +30,9 @@ const quizList = [
   { subject: "Internal Medicine II", year: 2016, title: "Int Med II 2016", id: "intmed2016", file: "year-5/intmedmcq2016.js", writtenFile: "year-5/intmedwritten2016.js" },
   { subject: "Internal Medicine II", year: 2017, title: "Int Med II 2017", id: "intmed2017", file: "year-5/intmedmcq2017.js", writtenFile: "year-5/intmedwritten2017.js" },
   { subject: "Internal Medicine II", year: 2018, title: "Int Med II 2018", id: "intmed2018", file: "year-5/intmedmcq2018.js", writtenFile: "year-5/intmedwritten2018.js" },
-  { subject: "Internal Medicine II", year: "2020 A", title: "Int Med II 2020 A", id: "intmed2020a", file: "year-5/intmedmcq2020a.js", writtenFile: "year-5/intmedwritten2020a.js", ungradedPractice: true },
-  { subject: "Internal Medicine II", year: "2020 B", title: "Int Med II 2020 B", id: "intmed2020b", file: "year-5/intmedmcq2020b.js", writtenFile: "year-5/intmedwritten2020b.js", ungradedPractice: true },
-  { subject: "Internal Medicine II", year: "2021 A", title: "Int Med II 2021 A", id: "intmed2021a", file: "year-5/intmedmcq2021a.js", writtenFile: "year-5/intmedwritten2021a.js", ungradedPractice: true },
+  { subject: "Internal Medicine II", year: "2020 A", title: "Int Med II 2020 A", id: "intmed2020a", file: "year-5/intmedmcq2020a.js", writtenFile: "year-5/intmedwritten2020a.js", provisionalAnswers: true, scorePreview: true, sourceReferenceKeys: true },
+  { subject: "Internal Medicine II", year: "2020 B", title: "Int Med II 2020 B", id: "intmed2020b", file: "year-5/intmedmcq2020b.js", writtenFile: "year-5/intmedwritten2020b.js", provisionalAnswers: true, scorePreview: true, sourceReferenceKeys: true },
+  { subject: "Internal Medicine II", year: "2021 A", title: "Int Med II 2021 A", id: "intmed2021a", file: "year-5/intmedmcq2021a.js", writtenFile: "year-5/intmedwritten2021a.js", provisionalAnswers: true, scorePreview: true, sourceReferenceKeys: true },
   { subject: "Internal Medicine II", year: 2020, title: "Int Med II 2020", id: "intmed2020", status: "soon", total: 30 },
   { subject: "Surgery II",           year: 2016, title: "Surgery II 2016", id: "surg2016",   file: "year-5/surgmcq2016.js", writtenFile: "year-5/surgwritten2016.js" },
   { subject: "Surgery II",           year: 2017, title: "Surgery II 2017", id: "surg2017",   file: "year-5/surgmcq2017.js", writtenFile: "year-5/surgwritten2017.js" },
@@ -105,6 +105,9 @@ function partialPaperNotice(paper) {
   const counts = paper.sourceCompleteness;
   return counts ? `<p class="start-partial">Partial paper · ${counts.available} of ${counts.total} questions available.</p>` : "";
 }
+const practiceSemesters = [{ semester: 9, year: 5 }, { semester: 7, year: 4 }, { semester: 5, year: 3 }];
+function paperSemester(paper) { return paper.semester || 9; }
+
 function visiblePaper(paper) {
   return paper.status !== "preview" || localDevelopment;
 }
@@ -140,6 +143,12 @@ function displayMCQOption(option, question, index) {
 
 function mcqAnswerIndices(question) {
   return question.answerIndices || (Number.isInteger(question.answerIndex) ? [question.answerIndex] : []);
+}
+
+function mcqAnswerLetters(question) {
+  return mcqAnswerIndices(question).map(index =>
+    question.options[index]?.match(/^\s*([A-Z])[.)]/i)?.[1]?.toUpperCase() ?? String.fromCharCode(65 + index)
+  ).join(" + ");
 }
 
 function hasMCQExplanation(question) {

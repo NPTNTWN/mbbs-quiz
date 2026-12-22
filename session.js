@@ -137,7 +137,13 @@ function previousPreviewBank(bank, signature) {
     });
     return bankSignature(prior) === signature ? prior : null;
 }
-const priorReleaseBanks = {
+// Each verified migration applies to one paper, mode and exact destination bank.
+const releaseSessionMigrations = {
+    "intmed2020a:mcq": { prior: ["22a59f43:22753", "7f39b383:20654", "f841081e:22333"], target: "6427f19c:20234", ungraded: true, currentPrior: "f841081e:22333" },
+    "intmed2020b:mcq": { prior: ["32568a06:23173", "464cfc16:21115", "b2dd587d:22781"], target: "5f27ab67:20723", ungraded: true, currentPrior: "b2dd587d:22781", gradedPrior: "920c7aca:22809", priorPending: [5, 8] },
+    "intmed2021a:mcq": { prior: ["8f075ea3:20893", "b4e91941:18858", "f7ba050c:20524"], target: "58e946e3:18500", ungraded: true, currentPrior: "f7ba050c:20524", gradedPrior: "2e3de291:20487", priorPending: [29], options: { index: 29, map: [0, null, null, null, null] } },
+    "gyob2020a:mcq": {"prior":["dbd1fd35:19925"],"target":"520d1b5:50152","ungraded":true},
+    "gyob2021a:mcq": {"prior":["e1c0605c:22473"],"target":"4f314c25:51233","ungraded":true},
     "intmed2016:written": {"prior":["written-v1:371d68b6:2959","8d91e2c3:3690"],"target":"written-v1:371d68b6:2959"},
     "intmed2017:written": {"prior":["written-v1:54a1f464:3529","578548cb:4306"],"target":"written-v1:54a1f464:3529"},
     "intmed2018:mcq": {"prior":["a8e9c823:32822"],"target":"6827fad0:32796"},
@@ -172,54 +178,56 @@ const priorReleaseBanks = {
 
 function migrateReleaseSession(mode, bank, saved) {
     if (saved?.schema !== SESSION_SCHEMA) return;
-    const migration = priorReleaseBanks[chosenQuiz.id + ":" + mode];
-    if (!migration?.prior.includes(saved.bank)) return;
+    const migration = releaseSessionMigrations[chosenQuiz.id + ":" + mode];
+    if (!migration) return;
+    const current = saved.bank === migration.currentPrior && !!migration.currentPrior;
+    const graded = saved.bank === migration.gradedPrior && !!migration.gradedPrior;
+    if (!graded && ![].concat(migration.prior).includes(saved.bank)) return;
     const signature = mode === "mcq" ? bankSignature(bank) : writtenBankSignature(bank);
     if (signature !== migration.target) return;
-    if (migration.options) {
-        const {index, map} = migration.options;
+    if (migration.options && !current) {
+        const { index, map } = migration.options;
         if (!Array.isArray(saved.answers)) return;
         const answer = saved.answers[index];
         if (answer !== null) {
-            if (!Number.isInteger(answer) || map[answer] === undefined) return;
+            if (!Number.isInteger(answer) || answer < 0 || answer >= map.length) return;
             saved.answers[index] = map[answer];
         }
     }
     saved.bank = signature;
+    return graded ? { priorPending: migration.priorPending } : { ungraded: !current && migration.ungraded };
 }
-const priorUngradedGynecology = {
-    gyob2020a: { prior: "dbd1fd35:19925", target: "520d1b5:50152" },
-    gyob2021a: { prior: "e1c0605c:22473", target: "4f314c25:51233" }
-};
-
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
-        migrateReleaseSession(mode, bank, value);
+        const migration = migrateReleaseSession(mode, bank, value);
+        const priorPending = migration?.priorPending;
         const previous = mode === "mcq" && value && previousPreviewBank(bank, value.bank);
-        const gynecology = mode === "mcq" && priorUngradedGynecology[chosenQuiz.id];
-        const priorUngraded = gynecology && value?.bank === gynecology.prior && bankSignature(bank) === gynecology.target;
-        if (!value || value.schema !== SESSION_SCHEMA || (!previous && !priorUngraded && !matchesSessionBank(mode, bank, value.bank)) ||
+        if (!value || value.schema !== SESSION_SCHEMA || (!previous && !matchesSessionBank(mode, bank, value.bank)) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
             value.index < 0 || value.index > bank.length || !Number.isInteger(value.elapsed) || value.elapsed < 0 ||
             typeof value.paused !== "boolean") return null;
         if (mode === "mcq") {
             const mixed = mixedPractice(bank);
+            // Dev.8 used this bank ungraded; dev.9 used it in mixed mode.
             const previousMixed = previous && chosenQuiz.id === "micro2023" &&
                 value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
-            if (value.scoreMode !== (previousMixed || (mixed && !previous && !priorUngraded) ? "mixed" : undefined)) return null;
+            const priorUngraded = migration?.ungraded;
+            const expectedScoreMode = priorPending || previousMixed || (mixed && !previous && !priorUngraded) ? "mixed" : undefined;
+            if (value.scoreMode !== expectedScoreMode) return null;
             if (!Array.isArray(value.answers) || value.answers.length !== bank.length ||
                 !value.answers.every((answer, i) => validSavedAnswer(answer, bank[i])) ||
                 !Array.isArray(value.times) || value.times.length !== bank.length ||
                 !value.times.every(t => Number.isInteger(t) && t >= 0) ||
-                value.score !== (priorUngraded || (previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank))) return null;
+                value.score !== (priorUngraded || (previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank, priorPending))) return null;
             if (value.drafts !== undefined && (!usesPreviewControls() || !Array.isArray(value.drafts) ||
                 value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
                     draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
-            if (previous || priorUngraded) {
+            if (previous || priorUngraded || priorPending) {
                 value.bank = bankSignature(bank);
                 value.score = questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, bank);
                 if (mixed) value.scoreMode = "mixed";
+                else delete value.scoreMode;
             }
         } else {
             if (value.index >= bank.length || !value.visited || typeof value.visited !== "object" ||
@@ -234,8 +242,8 @@ function readSession(mode, bank) {
         return value;
     } catch (e) { return null; }
 }
-function mcqSessionScore(answers, bank) {
-    return answers.reduce((total, answer, i) => total + Number((!usesPreviewControls() || gradablePreviewQuestion(bank[i])) &&
+function mcqSessionScore(answers, bank, pending = []) {
+    return answers.reduce((total, answer, i) => total + Number(!pending.includes(i) && (!usesPreviewControls() || gradablePreviewQuestion(bank[i])) &&
         correctMCQResponse(bank[i], answer) === true), 0);
 }
 function saveCurrentSession() {

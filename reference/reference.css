@@ -1,31 +1,17 @@
-.practice-modes.has-reference-views,
-.reference-pause-actions {
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.has-reference-views .mode-btn,
-.reference-pause-actions .mode-btn {
-    min-height: 44px;
-}
-
 .reference-pause-actions {
     display: none;
-    justify-content: center;
-    margin-top: 12px;
+    gap: var(--pause-gap, 8px);
+    margin-top: var(--pause-gap, 8px);
+}
+
+.reference-pause-actions .mode-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
 }
 
 .pause-card[data-dialog="pause"] .reference-pause-actions {
     display: flex;
-}
-
-.reference-panel {
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--card);
-    color: var(--text);
-    overflow-wrap: anywhere;
 }
 
 .reference-panel h3 {
@@ -61,6 +47,19 @@
     gap: 8px;
     padding: 5px 0;
     font-weight: 400;
+}
+
+.reference-provisional {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid var(--warn-bd);
+    border-radius: 4px;
+    background: var(--warn-bg);
+    color: var(--warn-tx);
+    font-size: .75em;
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .lecture-list li + li {
@@ -112,11 +111,12 @@
 .surgery-ranking dd { margin: 2px 0 0; font-weight: 600; }
 .surgery-ranking h4 { margin: 14px 0 2px; }
 .surgery-ranking ol { list-style: none; padding: 0; margin: 0; }
-.surgery-ranking li { display: grid; grid-template-columns: 5ch minmax(0, 1fr) 5.5ch 7ch; align-items: baseline; gap: 2px 6px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .9em; }
+.surgery-ranking li { display: grid; grid-template-columns: 5ch minmax(0, 1fr) 6ch 9ch; align-items: baseline; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .9em; line-height: 1.4; }
 .surgery-ranking li span:first-child { white-space: nowrap; color: var(--muted); }
-.surgery-ranking li strong, .surgery-ranking li small { text-align: right; }
+.surgery-ranking li span:nth-child(2) { overflow-wrap: anywhere; }
+.surgery-ranking li strong, .surgery-ranking li small { text-align: right; white-space: nowrap; }
 .surgery-ranking li small { color: var(--muted); }
-.surgery-ranking li i { grid-column: 2 / -1; height: 3px; background: color-mix(in srgb, var(--accent) 58%, var(--muted)); border-radius: 2px; }
+.surgery-ranking li i { grid-column: 2 / -1; grid-row: 2; height: 3px; margin: 1px 0; background: color-mix(in srgb, var(--accent) 58%, var(--muted)); border-radius: 2px; }
 .surgery-ranking summary { box-sizing: border-box; padding-block: 12px; cursor: pointer; font-weight: 600; }
 .surgery-ranking details { border-bottom: 1px solid var(--line); }
 .surgery-ranking details p { padding-bottom: 10px; }
@@ -126,7 +126,8 @@
 .analysis-modules button:focus-visible, .surgery-repeats :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .surgery-repeats h4 { margin: 10px 0 4px; }
 .surgery-repeats details { border-bottom: 1px solid var(--line); }
-.surgery-repeats summary { padding: 8px 0; cursor: pointer; }
+.surgery-repeats summary { padding: 8px 0; line-height: 1.4; cursor: pointer; }
+.surgery-repeats details > p { margin: 0 0 8px; }
 .surgery-repeats small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
 .surgery-repeats ul { margin: 0 0 10px; padding-inline-start: 20px; font-size: .9em; }
 
@@ -138,31 +139,22 @@
 .surgery-repeats details > small { margin-bottom: 10px; }
 
 @media (max-width: 767px) {
-    body:has(#mode-analysis[aria-pressed="true"]) { padding: 16px 10px 36px; }
-    body:has(#mode-analysis[aria-pressed="true"]) .reference-panel { padding: 12px; }
-
-    .practice-modes:has(#mode-analysis[aria-pressed="true"]),
-    .analysis-modules,
-    .surgery-ranking [role="group"],
-    .surgery-repeats [role="group"] { gap: 4px; }
-
-    .practice-modes:has(#mode-analysis[aria-pressed="true"]) > .mode-btn,
     .analysis-modules > .mode-btn,
     .surgery-ranking [role="group"] > .mode-btn,
     .surgery-repeats [role="group"] > .mode-btn {
-        flex: 1 1 auto;
+        flex: 1 1 0;
         min-width: 44px;
         padding-inline: 6px;
     }
 
     .surgery-ranking dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
     .surgery-ranking dd { margin: 0; }
-    .surgery-ranking li { grid-template-columns: 5ch minmax(0, 1fr) 9ch; column-gap: 8px; }
+    .surgery-ranking li { grid-template-columns: 5ch minmax(0, 1fr) 9ch; gap: 2px 8px; }
     .surgery-ranking li span:first-child { grid-area: 1 / 1; }
     .surgery-ranking li span:nth-child(2) { grid-area: 1 / 2 / 3; }
     .surgery-ranking li strong { grid-area: 1 / 3; }
-    .surgery-ranking li small { grid-area: 2 / 3; white-space: nowrap; }
-    .surgery-ranking li i { grid-area: 3 / 2 / 4 / -1; }
+    .surgery-ranking li small { grid-area: 2 / 3; }
+    .surgery-ranking li i { grid-area: 3 / 2 / 4 / -1; margin-block-start: 3px; }
 
     .surgery-repeats ul { padding-inline-start: 16px; }
 }

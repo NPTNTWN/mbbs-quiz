@@ -157,23 +157,27 @@
         }
     }
 
-    function showSubquestion(parent, sub) {
+    function showSubquestion(parent, sub, item) {
         const block = append(parent, "div", null, "written-subquestion");
-        append(block, "p", sub.number + (/[.)]$/.test(sub.number) ? " " : ". ") + sub.question +
+        const title = append(block, "p", sub.number + (/[.)]$/.test(sub.number) ? " " : ". ") + sub.question +
             (sub.marks == null ? "" : " (" + sub.marks + " marks)"));
+        savedQuestions.attach(title, item.paper, item.mode, item.question, sub);
         answerDetails(block, Array.isArray(sub.answer) ? sub.answer.join("\n") : String(sub.answer ?? ""));
     }
 
-    function showPreview(item, button) {
+    function showPreview(item, button, fromSaved = false) {
         const { question, mode, sub } = item;
         previousResult = button;
         preview.replaceChildren();
-        const back = append(preview, "button", "← Back to search", "nav-btn");
-        back.type = "button";
-        back.onclick = showList;
+        const back = fromSaved ? savedBackLink() : append(preview, "button", "← Back to search", "nav-btn");
+        if (!fromSaved) {
+            back.type = "button";
+            back.onclick = showList;
+        }
         append(preview, "p", describe(item) + (question.marks == null ? "" : " · " + question.marks + " marks"), "written-heading");
         const title = append(preview, "h3", null, "question-text");
         title.innerHTML = safeMarkup(formatScientificText(question.question, item.paper, question));
+        if (!sub) savedQuestions.attach(title, item.paper, mode, question);
         if (question.caseText) {
             append(preview, "div", null, "case-box").innerHTML = safeMarkup(formatScientificText(question.caseText, item.paper, question));
         }
@@ -190,9 +194,11 @@
             (question.options || []).forEach((option, i) => {
                 append(options, "li").innerHTML = safeMarkup(formatScientificText(displayMCQOption(option, question, i), item.paper, question));
             });
-            const correct = mcqAnswerIndices(question).map(i => displayMCQOption(question.options[i], question, i)).join(" + ");
+            const correct = item.paper.provisionalAnswers || item.paper.reviewedStudyAnswers
+                ? mcqAnswerLetters(question)
+                : mcqAnswerIndices(question).map(i => displayMCQOption(question.options[i], question, i)).join(" + ");
             const caption = item.paper.reviewedStudyAnswers ? "Academically reviewed study answer (unofficial):"
-                : item.paper.provisionalAnswers ? "Suggested answer" : "Answer:";
+                : item.paper.provisionalAnswers ? "Suggested answer:" : "Answer:";
             const rationale = !correct ? "" : "<strong>" + caption + "</strong> " + formatScientificText(correct, item.paper, question) +
                 (hasMCQExplanation(question) ? "<br><strong>Rationale:</strong> " + formatScientificText(question.explanation, item.paper, question) : "");
             if (question.requiredChoices === 2) append(preview, "p", "Select two answers.", "academic-notice");
@@ -200,9 +206,9 @@
             if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) append(preview, "p", "Answer key pending.", "academic-notice");
             else answerDetails(preview, rationale, true, question.reviewRecommended);
         } else if (sub) {
-            showSubquestion(preview, sub);
+            showSubquestion(preview, sub, item);
         } else if (question.subquestions?.length) {
-            question.subquestions.forEach(part => showSubquestion(preview, part));
+            question.subquestions.forEach(part => showSubquestion(preview, part, item));
         } else {
             answerDetails(preview, Array.isArray(question.answer) ? question.answer.join("\n") : String(question.answer ?? ""));
         }
@@ -264,8 +270,41 @@
         showMore();
     }
 
-    opener.addEventListener("click", () => { dialog.showModal(); showList(); });
-    dialog.addEventListener("close", () => opener.focus());
+    opener.addEventListener("click", () => { dialog.showModal(); savedQuestions.syncUndo(); showList(); });
+    dialog.addEventListener("close", () => { savedQuestions.syncUndo(); opener.focus(); });
     form.addEventListener("submit", event => { event.preventDefault(); search(); });
     filter.addEventListener("change", search);
+
+    function savedBackLink() {
+        const back = append(preview, "a", "← Back to Saved Questions", "nav-btn");
+        back.href = "saved.html";
+        return back;
+    }
+
+    async function openSavedPreview(params) {
+        const current = ++request;
+        let closed = false;
+        dialog.addEventListener("close", () => { closed = true; }, { once: true });
+        const paper = quizList.find(p => p.id === params.get("savedPaper"));
+        const mode = params.get("savedMode");
+        const path = canPracticePaper(paper) && (mode === "mcq" ? paper.file : mode === "written" && paper.writtenFile);
+        dialog.showModal();
+        savedQuestions.syncUndo();
+        list.hidden = true;
+        preview.hidden = false;
+        savedBackLink().focus();
+        const message = append(preview, "p", "Loading saved question…", "search-meta");
+        message.setAttribute("role", "status");
+        const bank = path && await loadBank(path, mode).catch(() => null);
+        if (closed || request !== current) return;
+        const index = bank ? bank.findIndex(q => savedQuestions.questionId(q) === params.get("savedId")) : -1;
+        const question = bank?.[index];
+        const part = params.get("savedPart");
+        const sub = part !== null && question?.subquestions?.find(q => savedQuestions.questionId(q) === part);
+        if (question && (part === null || sub)) showPreview(entry(paper, mode, question, index, sub || undefined), null, true);
+        else message.textContent = "This saved question is unavailable.";
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.has("savedPaper")) openSavedPreview(params);
 })();

@@ -80,6 +80,7 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             
             if (usesPreviewControls()) {
                 container.innerHTML = html + previewOptions(q);
+                savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
                 document.getElementById("mcq-explanation").innerHTML = previewExplanation(q);
                 if ((chosenQuiz.reviewedStudyAnswers || (chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview)) && (mcqReview || (!questionOnlyPractice() && q.userAnswer !== null)) && (gradablePreviewQuestion(q) || !mixedPractice())) document.getElementById("mcq-explanation").innerHTML += renderVisualExplanation(q.visualExplanation);
                 return;
@@ -95,13 +96,15 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             });
             
             let displayStyle = (q.userAnswer !== null) ? "block" : "none";
-            const caption = chosenQuiz.provisionalAnswers ? "Suggested answer" : "Rationale:";
+            const letters = chosenQuiz.provisionalAnswers ? mcqAnswerLetters(q) : "";
+            const caption = letters ? "Suggested answer: " + letters : "Rationale:";
             const reviewNotice = q.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";
             document.getElementById("mcq-explanation").innerHTML = hasMCQExplanation(q) ? `<div id="explanation-box" class="explanation" style="display: ${displayStyle}"><strong>${caption}</strong> ${formatScientificText(q.explanation, chosenQuiz, q)}${reviewNotice}</div>` : "";
             
             const visual = renderVisualExplanation(q.visualExplanation);
             if (visual) document.getElementById("mcq-explanation").insertAdjacentHTML("beforeend", `<div id="visual-answer" style="display: ${displayStyle}">${visual}</div>`);
             container.innerHTML = html;
+            savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
         }
 
         function checkAnswer(btn, selected, correct) {

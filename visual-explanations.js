@@ -8,10 +8,10 @@ function renderVisualExplanation(blocks) {
         if (!b || typeof b !== "object") return "";
         const title = typeof b.title === "string" ? `<h4>${esc(b.title)}</h4>` : "";
         let body = "";
-        if (b.type === "diagram" && b.root && Array.isArray(b.branches) && b.end) {
+        if (b.type === "diagram" && b.root && Array.isArray(b.branches)) {
             const branches = b.branches.filter(x => Array.isArray(x) && x.length && x.every(n => n && typeof n.text === "string"));
-            if (!node(b.root) || !node(b.end) || !branches.length) return "";
-            body = node(b.root) + '<div class="visual-arrow" aria-hidden="true">↓</div><div class="visual-branches">' + branches.map(branch => '<div class="visual-branch">' + branch.map((n,i) => (i ? '<div class="visual-arrow" aria-hidden="true">↓</div>' : '') + node(n)).join("") + '</div>').join("") + '</div><p class="visual-connection">' + esc(b.connection) + '</p>' + node(b.end);
+            if (!node(b.root) || (b.end && !node(b.end)) || !branches.length) return "";
+            body = node(b.root) + '<div class="visual-arrow" aria-hidden="true">↓</div><div class="visual-branches">' + branches.map(branch => '<div class="visual-branch">' + branch.map((n,i) => (i ? '<div class="visual-arrow" aria-hidden="true">↓</div>' : '') + node(n)).join("") + '</div>').join("") + '</div>' + (b.end ? '<p class="visual-connection">' + esc(b.connection) + '</p>' + node(b.end) : "");
         } else if (b.type === "orientation" && Array.isArray(b.items)) {
             const items = b.items.filter(i => i && typeof i.label === "string" && typeof i.description === "string" && Number.isFinite(i.angle) && Math.abs(i.angle) <= 90);
             if (!items.length) return "";

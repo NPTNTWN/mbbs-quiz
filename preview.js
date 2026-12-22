@@ -1,4 +1,4 @@
-// Selection and feedback controls for previews and study papers.
+// Selection and feedback controls for previews and reviewed study papers.
 function usesPreviewControls() {
     return chosenQuiz.status === "preview" || chosenQuiz.reviewedStudyAnswers === true || chosenQuiz.ungradedPractice === true ||
         (chosenQuiz.provisionalAnswers === true && chosenQuiz.scorePreview === true);
@@ -42,7 +42,10 @@ function updatePreviewNotice(mode) {
     notice.hidden = !usesPreviewControls();
     const prefix = chosenQuiz.status === "preview" ? "Local preview · " : "";
     if (!notice.hidden) notice.textContent = prefix + (mode === "mcq"
-        ? chosenQuiz.reviewedStudyAnswers
+        ? chosenQuiz.sourceReferenceKeys
+            ? "Unofficial reference keys from source PDFs. " +
+                (mixedPractice() ? "Pending keys are excluded from the score." : "Provisional scoring.")
+            : chosenQuiz.reviewedStudyAnswers
             ? "Academically reviewed study answers (unofficial). " +
                 (mixedPractice() ? "Mixed practice · Pending keys do not count toward the score."
                     : questionOnlyPractice() ? "Ungraded practice." : "Provisional scoring.")
@@ -193,7 +196,7 @@ function previewExplanation(question) {
     const selected = mcqAnswerIndices(question);
     const caption = selected.length
         ? (provisional
-            ? "Suggested answer: " + selected.map(i => writtenEscape(question.options[i])).join(" + ") + ". "
+            ? "Suggested answer: " + mcqAnswerLetters(question) + " "
             : "Academically reviewed study answer: " + selected.map(i => "ABCDE"[i]).join(" + ") + ". ")
         : "";
     const review = question.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";

@@ -109,6 +109,10 @@ function renderWritten() {
         });
     } else html += writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
     container.innerHTML = html;
+    savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "written", q);
+    container.querySelectorAll(".written-subquestion > p").forEach((title, index) => {
+        savedQuestions.attach(title, chosenQuiz, "written", q, q.subquestions[index]);
+    });
 }
 
 function beginWritten() { writtenStage = "active"; renderWritten(); startTimer(); saveCurrentSession(); }
