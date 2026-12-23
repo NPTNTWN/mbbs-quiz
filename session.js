@@ -39,6 +39,7 @@ function switchMode(mode) {
     closePracticeOverlay();
     isPaused = false;
     practiceMode = mode;
+    document.getElementById("history-button").hidden = mode !== "mcq";
     try { localStorage.setItem("mbbsquiz:lastmode:" + chosenQuiz.id, mode); } catch (e) {}
     ["mcq", "written"].forEach(function (name) {
         const button = document.getElementById("mode-" + name);
@@ -100,6 +101,10 @@ function bankSignature(bank) {
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
     return (hash >>> 0).toString(16) + ":" + text.length;
 }
+// Feedback can change independently of the questions and their scoring keys.
+function mcqBankSignature(bank) {
+    return "mcq-v1:" + bankSignature(bank.map(({ explanation, visualExplanation, ...question }) => question));
+}
 // Written progress depends on question structure, even when model answers change.
 function writtenBankSignature(bank) {
     const structure = bank.map(q => ({
@@ -112,9 +117,24 @@ function writtenBankSignature(bank) {
     return "written-v1:" + bankSignature(structure);
 }
 function matchesSessionBank(mode, bank, signature) {
-    if (mode === "mcq") return signature === bankSignature(bank);
+    if (mode === "mcq") {
+        const current = mcqBankSignature(bank);
+        if (signature === current || signature === bankSignature(bank)) return true;
+        // The reviewed image restoration preserves all options and scoring keys.
+        if (chosenQuiz.id === "surg2021a" && current === "mcq-v1:a1dacdbd:26951" &&
+            ["mcq-v1:36ede5ce:27092", "df1f063:60912", "mcq-v1:a1dacdbd:26951", "4ed579f7:60800"].includes(signature)) return true;
+        const imports = bank.mcqImportHistory;
+        if (typeof localDevelopment !== "undefined" && localDevelopment &&
+            imports?.paperId === chosenQuiz.id &&
+            imports.legacy?.[current]?.includes(signature)) return true;
+        // Private dev.7 Gyne & Obs 2021 A differed from this bank only in feedback.
+        return chosenQuiz.id === "gyob2021a" && signature === "71bac23e:59747" &&
+            current === "mcq-v1:a960a7d5:31141";
+    }
     // Legacy sessions are safe only if their full-bank signature still matches.
     if (signature === writtenBankSignature(bank) || signature === bankSignature(bank)) return true;
+    if (chosenQuiz.id === "surg2020a" && writtenBankSignature(bank) === "written-v1:a5853448:2530" &&
+        ["written-v1:e4d4efd6:2587", "a3082ab5:10003", "374faf96:2707"].includes(signature)) return true;
     // Older Written saves can still match the bank before figures were attached.
     return bank.some(q => q.images || q.imageLabels) &&
         signature === bankSignature(bank.map(({ images, imageLabels, ...question }) => question));
@@ -140,53 +160,59 @@ function previousPreviewBank(bank, signature) {
 }
 // Each verified migration applies to one paper, mode and exact destination bank.
 const releaseSessionMigrations = {
-    "intmed2020a:mcq": { prior: ["22a59f43:22753", "7f39b383:20654", "f841081e:22333"], target: "6427f19c:20234", ungraded: true, currentPrior: "f841081e:22333" },
-    "intmed2020b:mcq": { prior: ["32568a06:23173", "464cfc16:21115", "b2dd587d:22781"], target: "5f27ab67:20723", ungraded: true, currentPrior: "b2dd587d:22781", gradedPrior: "920c7aca:22809", priorPending: [5, 8] },
-    "intmed2021a:mcq": { prior: ["8f075ea3:20893", "b4e91941:18858", "f7ba050c:20524"], target: "58e946e3:18500", ungraded: true, currentPrior: "f7ba050c:20524", gradedPrior: "2e3de291:20487", priorPending: [29], options: { index: 29, map: [0, null, null, null, null] } },
-    "gyob2020a:mcq": {"prior":["dbd1fd35:19925"],"target":"520d1b5:50152","ungraded":true},
-    "gyob2021a:mcq": {"prior":["e1c0605c:22473"],"target":"4f314c25:51233","ungraded":true},
-    "intmed2016:written": {"prior":["written-v1:371d68b6:2959","8d91e2c3:3690"],"target":"written-v1:371d68b6:2959"},
-    "intmed2017:written": {"prior":["written-v1:54a1f464:3529","578548cb:4306"],"target":"written-v1:54a1f464:3529"},
-    "intmed2018:mcq": {"prior":["a8e9c823:32822"],"target":"6827fad0:32796"},
-    "intmed2018:written": {"prior":["written-v1:80334453:5454","3a60a252:6195"],"target":"written-v1:80334453:5454"},
-    "surg2016:mcq": {"prior":["7a657b8:47453"],"target":"caf3cfb1:45688"},
-    "surg2016:written": {"prior":["written-v1:96f811bd:2325","a0ed2f29:2849"],"target":"written-v1:96f811bd:2325"},
-    "surg2017:mcq": {"prior":["c83f8e44:44240"],"target":"70150283:42442"},
-    "surg2017:written": {"prior":["written-v1:d69e34a0:2367","8aba7a68:2847"],"target":"written-v1:d69e34a0:2367"},
-    "surg2018:mcq": {"prior":["ec39a1ea:46934"],"target":"b3c61f3:45016"},
-    "surg2018:written": {"prior":["written-v1:22a3262f:2375","7456da3a:2924"],"target":"written-v1:22a3262f:2375"},
-    "gyob2016:mcq": {"prior":["9dfcd9a4:24889"],"target":"696259ee:24924","options":{"index":21,"map":[0,3,4]}},
-    "gyob2016:written": {"prior":["written-v1:e8ff91fb:3421","37d142c5:4096"],"target":"written-v1:e8ff91fb:3421"},
-    "gyob2017:written": {"prior":["written-v1:566858a3:3556","6e175407:4261"],"target":"written-v1:566858a3:3556"},
-    "gyob2018:written": {"prior":["written-v1:8d127178:3106","d7db74cb:3799"],"target":"written-v1:8d127178:3106"},
-    "frsc2015:written": {"prior":["written-v1:edf26b56:2807","7aa57992:3783"],"target":"written-v1:edf26b56:2807"},
-    "frsc2016:written": {"prior":["written-v1:8e126f9:3270","dfc59f49:4326"],"target":"written-v1:8e126f9:3270"},
-    "frsc2017:written": {"prior":["written-v1:e4a006da:5861","caeb641a:7392"],"target":"written-v1:82f82e57:5848"},
-    "frsc2018:written": {"prior":["written-v1:e65e977f:5468","a5c07d73:6836"],"target":"written-v1:dafc7e61:5470"},
-    "frsc2021:written": {"prior":["written-v1:ce5d29b1:5637","55acc6e1:7098"],"target":"written-v1:58120a6b:5629"},
-    "immuno2022-1:written": {"prior":["written-v1:a77d09a7:2437","9b160526:3273"],"target":"written-v1:a77d09a7:2437"},
-    "immuno2022-2:written": {"prior":["written-v1:6f5976c:2347","90041df6:3183"],"target":"written-v1:6f5976c:2347"},
-    "physio2022:written": {"prior":["written-v1:7e1d5509:1772","e6a3f981:2228"],"target":"written-v1:7e1d5509:1772"},
-    "physio2023:written": {"prior":["written-v1:6b9e0ec0:1346","8ad62010:1802"],"target":"written-v1:6b9e0ec0:1346"},
-    "micro2022:written": {"prior":["written-v1:9660f22f:2380","932dcfff:3249"],"target":"written-v1:9660f22f:2380"},
-    "micro2023:written": {"prior":["written-v1:aa13ad63:2210","7b66b53e:3079"],"target":"written-v1:aa13ad63:2210"},
-    "molbio2019:written": {"prior":["written-v1:70e5482e:2397","a7ccebd4:3198"],"target":"written-v1:70e5482e:2397"},
-    "molbio2022:written": {"prior":["written-v1:7d4bd1d5:1884","924fe55f:2685"],"target":"written-v1:7d4bd1d5:1884"},
-    "pharma2017:written": {"prior":["written-v1:cca66f70:4191","a6737c9e:4321"],"target":"written-v1:263e5604:4192"},
-    "pharma2018:written": {"prior":["written-v1:bb59eb83:4337","5216acbf:4469"],"target":"written-v1:bb59eb83:4337"},
-    "pharma2019:written": {"prior":["written-v1:b3b7ff26:4063","bc23382e:4231"],"target":"written-v1:b3b7ff26:4063"},
+    "intmed2020a:mcq": { prior: ["22a59f43:22753", "7f39b383:20654"], target: "f841081e:22333", ungraded: true },
+    "intmed2020b:mcq": { prior: ["32568a06:23173", "464cfc16:21115"], target: "b2dd587d:22781", ungraded: true, gradedPrior: "920c7aca:22809", priorPending: [5, 8] },
+    "intmed2021a:mcq": { prior: ["8f075ea3:20893", "b4e91941:18858"], target: "f7ba050c:20524", ungraded: true, gradedPrior: "2e3de291:20487", priorPending: [29], options: { index: 29, map: [0, null, null, null, null] } },
+    "intmed2018:mcq": { prior: "6827fad0:32796", target: "a8e9c823:32822" },
+    "surg2016:mcq": { prior: "caf3cfb1:45688", target: "7a657b8:47453" },
+    "surg2017:mcq": { prior: "70150283:42442", target: "c83f8e44:44240" },
+    "surg2018:mcq": { prior: "b3c61f3:45016", target: "ec39a1ea:46934" },
+    "gyob2016:mcq": { prior: "9dfcd9a4:24889", target: "696259ee:24924", options: { index: 21, map: [0, 3, 4] } },
+    "frsc2017:written": { prior: "written-v1:82f82e57:5848", target: "written-v1:e4a006da:5861" },
+    "frsc2018:written": { prior: "written-v1:dafc7e61:5470", target: "written-v1:e65e977f:5468" },
+    "frsc2021:written": { prior: "written-v1:58120a6b:5629", target: "written-v1:ce5d29b1:5637" },
+    "pharma2017:written": { prior: "written-v1:263e5604:4192", target: "written-v1:cca66f70:4191" },
+    "surg2015b:mcq": { prior: "4954b75a:16147", target: "4e6432c:18748" },
+    "surg2020a:mcq": { prior: "70c8450d:22120", target: "253ff159:25380" },
+    "surg2021a:mcq": { prior: "784569c7:23801", target: "d759ed62:27056" },
+    "gyob2020a:mcq": { prior: "dbd1fd35:19925", target: "81a74407:23182" },
+    "gyob2021a:mcq": { prior: "e1c0605c:22473", target: "4ed0b57a:25739" },
+    "frsc2020a:written": { prior: "written-v1:a0e9b3ec:5512", target: "written-v1:1907cc3c:5516" },
+    "frsc2020b:written": { prior: "written-v1:6900aa82:5927", target: "written-v1:6f5f7d86:5920" },
+};
+
+// v12.12.0 public MCQ banks with verified unchanged option arrays.
+const public1212MCQ = {
+    intmed2018: ["mcq-v1:7af064f:12246","6827fad0:32796","a8e9c823:32822"],
+    intmed2020a: ["mcq-v1:f45715ba:19724","6427f19c:20234","f841081e:22333"],
+    intmed2020b: ["mcq-v1:85af491:20183","5f27ab67:20723","b2dd587d:22781"],
+    intmed2021a: ["mcq-v1:3e86a3b3:17990","58e946e3:18500","f7ba050c:20524"],
+    surg2016: ["mcq-v1:f0a11c78:18978","caf3cfb1:45688","7a657b8:47453"],
+    surg2017: ["mcq-v1:70150283:42442","70150283:42442","c83f8e44:44240"],
+    surg2018: ["mcq-v1:fd18e24c:18135","b3c61f3:45016","ec39a1ea:46934"],
+    surg2015b: ["mcq-v1:4954b75a:16147","4954b75a:16147","54ae1b40:45283",true],
+    surg2020a: ["mcq-v1:70c8450d:22120","70c8450d:22120","9c68677e:48740",true],
+    surg2021a: ["mcq-v1:784569c7:23801","784569c7:23801","448133fe:64306",true],
+    gyob2020a: ["mcq-v1:ca3c3601:19998","520d1b5:50152","ab254a3f:58584"],
+    gyob2021a: ["mcq-v1:7165d2f8:22627","4f314c25:51233","7854726d:79033"],
 };
 
 function migrateReleaseSession(mode, bank, saved) {
     if (saved?.schema !== SESSION_SCHEMA) return;
+    if (mode === "mcq") {
+        const release = public1212MCQ[chosenQuiz.id];
+        if (release && release.slice(0, 2).includes(saved.bank) && bankSignature(bank) === release[2]) {
+            saved.bank = mcqBankSignature(bank);
+            return { ungraded: release[3] === true };
+        }
+    }
     const migration = releaseSessionMigrations[chosenQuiz.id + ":" + mode];
     if (!migration) return;
-    const current = saved.bank === migration.currentPrior && !!migration.currentPrior;
     const graded = saved.bank === migration.gradedPrior && !!migration.gradedPrior;
     if (!graded && ![].concat(migration.prior).includes(saved.bank)) return;
     const signature = mode === "mcq" ? bankSignature(bank) : writtenBankSignature(bank);
     if (signature !== migration.target) return;
-    if (migration.options && !current) {
+    if (migration.options) {
         const { index, map } = migration.options;
         if (!Array.isArray(saved.answers)) return;
         const answer = saved.answers[index];
@@ -196,13 +222,16 @@ function migrateReleaseSession(mode, bank, saved) {
         }
     }
     saved.bank = signature;
-    return graded ? { priorPending: migration.priorPending } : { ungraded: !current && migration.ungraded };
+    return graded ? { priorPending: migration.priorPending } : { ungraded: migration.ungraded };
 }
 function readSession(mode, bank) {
     try {
         const value = JSON.parse(localStorage.getItem(sessionKey(mode)));
         const migration = migrateReleaseSession(mode, bank, value);
-        const priorPending = migration?.priorPending;
+        const priorPending = migration?.priorPending ??
+            (mode === "mcq" && chosenQuiz.id === "surg2021a" &&
+                ["mcq-v1:a1dacdbd:26951", "4ed579f7:60800", "mcq-v1:36ede5ce:27092", "df1f063:60912"].includes(value?.bank) &&
+                mcqBankSignature(bank) === "mcq-v1:a1dacdbd:26951" ? [14, 17, 25, 27] : undefined);
         const previous = mode === "mcq" && value && previousPreviewBank(bank, value.bank);
         if (!value || value.schema !== SESSION_SCHEMA || (!previous && !matchesSessionBank(mode, bank, value.bank)) ||
             !["active", "complete"].includes(value.stage) || !Number.isInteger(value.index) ||
@@ -216,7 +245,7 @@ function readSession(mode, bank) {
                 value.bank === "ccf5adea:12383" && value.scoreMode === "mixed";
             // The private Gynecology banks are unchanged; only their scoring mode changed.
             const legacyUngradedGyne = !previous && mixed && value.scoreMode === undefined &&
-                value.bank === bankSignature(bank) && chosenQuiz.status === "preview" &&
+                value.bank === bankSignature(bank) &&
                 chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview &&
                 ["gyob2020a", "gyob2021a"].includes(chosenQuiz.id);
             const priorUngraded = migration?.ungraded || legacyUngradedGyne;
@@ -227,11 +256,10 @@ function readSession(mode, bank) {
                 !Array.isArray(value.times) || value.times.length !== bank.length ||
                 !value.times.every(t => Number.isInteger(t) && t >= 0) ||
                 value.score !== (priorUngraded || (previous && !previousMixed) || questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, previous || bank, priorPending))) return null;
-            if (value.drafts !== undefined && (!usesPreviewControls() || !Array.isArray(value.drafts) ||
+            if (value.drafts !== undefined && (!Array.isArray(value.drafts) ||
                 value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
-                    draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
+                    draft === null || (value.answers[i] === null && validSavedDraft(draft, bank[i], usesPreviewControls()))))) return null;
             if (previous || priorUngraded || priorPending) {
-                value.bank = bankSignature(bank);
                 value.score = questionOnlyPractice(bank) ? 0 : mcqSessionScore(value.answers, bank);
                 if (mixed) value.scoreMode = "mixed";
                 else delete value.scoreMode;
@@ -249,6 +277,7 @@ function readSession(mode, bank) {
             if (!Object.keys(value.revealed).every(key => keys.includes(key) && typeof value.revealed[key] === "boolean")) return null;
         }
         if (value.stage === "active" && value.index >= bank.length) return null;
+        if (mode === "mcq") value.bank = mcqBankSignature(bank);
         return value;
     } catch (e) { return null; }
 }
@@ -262,9 +291,9 @@ function readScoredSession(value, bank, migrated) {
         !Array.isArray(value.times) || value.times.length !== bank.length ||
         !value.times.every(t => Number.isInteger(t) && t >= 0) ||
         !Number.isInteger(value.score) || value.score < 0 || value.score > bank.length) return null;
-    if (value.drafts !== undefined && (!choices || !Array.isArray(value.drafts) ||
+    if (value.drafts !== undefined && (!Array.isArray(value.drafts) ||
         value.drafts.length !== bank.length || !value.drafts.every((draft, i) =>
-            draft === null || (value.answers[i] === null && validPreviewChoices(draft, bank[i], false))))) return null;
+            draft === null || (value.answers[i] === null && validSavedDraft(draft, bank[i], choices))))) return null;
     const restoredScore = mcqSessionScore(value.answers, scoredBank);
     if (!migrated && value.score !== restoredScore) return null;
     if (migrated && value.stage === "complete" && !scoring.completedResult &&
@@ -273,7 +302,7 @@ function readScoredSession(value, bank, migrated) {
         if (value.score > of) return null;
         scoring.completedResult = { score: value.score, of };
     }
-    return { ...value, bank: bankSignature(bank), score: restoredScore, scoring };
+    return { ...value, bank: mcqBankSignature(bank), score: migrated ? restoredScore : value.score, scoring };
 }
 function mcqSessionScore(answers, bank, pending = []) {
     return answers.reduce((total, answer, i) => total + Number(!pending.includes(i) && (!usesPreviewControls() || gradablePreviewQuestion(bank[i])) &&
@@ -284,12 +313,15 @@ function saveCurrentSession() {
     let data;
     if (practiceMode === "mcq") {
         if (pendingMCQ || mcqStage === "start" || !activeQuestions.length) return;
-        data = { schema: SESSION_SCHEMA, bank: bankSignature(myQuestionBank), stage: mcqStage,
+        data = { schema: SESSION_SCHEMA, bank: mcqBankSignature(myQuestionBank), stage: mcqStage,
             index: currentQuestionIndex, answers: activeQuestions.map(q => q.userAnswer), score: score,
             elapsed: elapsedSeconds, times: questionSeconds, paused: isPaused };
         if (mixedPractice()) data.scoreMode = "mixed";
+        if (practiceAttemptId) data.attemptId = practiceAttemptId;
         if (mcqAttempt) data.scoring = mcqAttempt;
-        if (usesMCQChoiceControls()) data.drafts = activeQuestions.map(q => q.draftChoices?.length ? q.draftChoices : null);
+        if (usesMCQChoiceControls() || activeQuestions.some(q => q.draftChoices?.length)) {
+            data.drafts = activeQuestions.map(q => q.draftChoices?.length ? q.draftChoices : null);
+        }
     } else {
         if (pendingWritten || writtenStage === "start" || typeof writtenQuestionBank === "undefined") return;
         data = { schema: SESSION_SCHEMA, bank: writtenBankSignature(writtenQuestionBank), stage: writtenStage,
@@ -307,8 +339,8 @@ function initializeSavedMCQ() {
     if (pendingMCQ) continueSaved();
     else {
         try {
-            incompatibleScoringSave = JSON.parse(localStorage.getItem(sessionKey("mcq")))?.scoring !== undefined;
-        } catch { /* A malformed legacy save cannot supply a scoring snapshot. */ }
+            incompatibleScoringSave = localStorage.getItem(sessionKey("mcq")) !== null;
+        } catch { /* Practice continues when storage is unavailable. */ }
         if (incompatibleScoringSave) showStartScreen();
     }
 }
@@ -322,6 +354,7 @@ function initializeSavedWritten() {
 function continueSaved() {
     if (practiceMode === "mcq") {
         const data = pendingMCQ; pendingMCQ = null;
+        practiceAttemptId = typeof data.attemptId === "string" ? data.attemptId : null;
         mcqAttempt = data.scoring ?? null;
         activeQuestions = mcqScoring.apply(myQuestionBank, mcqAttempt)
             .map((q, i) => ({ ...q, userAnswer: data.answers[i], draftChoices: data.drafts?.[i] || [] }));

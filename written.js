@@ -3,6 +3,7 @@ let writtenStage = "start";
 let writtenIndex = 0;
 let writtenVisited = {};
 let writtenRevealed = {};
+let writtenLectureLabels = new Map();
 
 function writtenEscape(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -19,30 +20,43 @@ function writtenSectionLabel(section) {
 }
 
 function writtenAnswerMarkup(text) {
-    return text.trim().split(/\n\s*\n/).map(block => {
-        const lines = block.split(/\r?\n/);
-        if (lines.every(line => /^\s*[-*]\s+\S/.test(line))) {
-            return "<ul>" + lines.map(line => "<li>" + writtenEscape(line.replace(/^\s*[-*]\s+/, "")) + "</li>").join("") + "</ul>";
-        }
-        if (/^#{1,6}\s+\S/.test(lines[0])) {
-            const title = "<h4>" + writtenEscape(lines.shift().replace(/^#{1,6}\s+/, "")) + "</h4>";
-            return title + (lines.length ? "<p>" + writtenEscape(lines.join("\n")) + "</p>" : "");
-        }
-        return "<p>" + writtenEscape(block) + "</p>";
+    const blocks = [];
+    for (const line of text.trim().replace(/^Suggested answer:\s*/i, "").replace(/<br\s*\/?>/gi, "\n").split(/\r?\n/)) {
+        if (!line.trim()) { blocks.push({ tag: "", lines: [] }); continue; }
+        const marker = line.match(/^\s*(#{1,6}|[-*]|\d+[.)])\s+(\S.*)$/);
+        const tag = !marker ? "p" : marker[1][0] === "#" ? "h4" : /^\d/.test(marker[1]) ? "ol" : "ul";
+        if (tag === "h4" || blocks.at(-1)?.tag !== tag) blocks.push({ tag, lines: [] });
+        blocks.at(-1).lines.push(writtenEscape(marker ? marker[2] : line));
+    }
+    return blocks.filter(({ tag }) => tag).map(({ tag, lines }) => {
+        const body = tag === "ul" || tag === "ol" ? lines.map(line => `<li>${line}</li>`).join("") : lines.join("\n");
+        return `<${tag}>${body}</${tag}>`;
     }).join("");
 }
+function writtenAnswerParts(item) { return item.type === "case" && item.subquestions?.length ? item.subquestions : [item]; }
+function writtenAnswerText(answer) { return Array.isArray(answer) ? answer.join("\n") : String(answer ?? ""); }
 function writtenHasAnswer(item) {
-    const hasText = answer => (Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer)).trim() !== "";
-    return item.type === "case" && item.subquestions?.length
-        ? item.subquestions.every(sub => hasText(sub.answer)) : hasText(item.answer);
+    return writtenAnswerParts(item).every(part => writtenAnswerText(part.answer).trim());
+}
+function writtenCoverage(items) {
+    const parts = items.flatMap(writtenAnswerParts);
+    return { total: parts.length, available: parts.filter(writtenHasAnswer).length };
+}
+function writtenCoverageLabel({ total, available }) {
+    if (!available) return "Model answers unavailable";
+    return `Model answers ${available === total ? "complete" : "partial"} (${available}/${total}) · Unofficial study answers`;
+}
+function writtenLectureMarkup(question) {
+    const labels = [...new Set([question, ...writtenAnswerParts(question)].flatMap(item => writtenLectureLabels.get(item.id) ?? []))];
+    return labels.length ? `<span class="written-lecture">${labels.map(writtenEscape).join(" · ")}</span>` : "";
 }
 function writtenAnswer(key, answer, visual) {
     const visible = !!writtenRevealed[key];
-    const content = Array.isArray(answer) ? answer.join("\n") : String(answer == null ? "" : answer);
+    const content = writtenAnswerText(answer);
     const panel = !content.trim()
         ? '<div class="written-answer answer-pending">Model answer pending</div>'
         : '<div class="written-answer answer-model"><strong class="answer-label">MODEL ANSWER</strong>' + writtenAnswerMarkup(content) + "</div>";
-    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? '<div class="personal-written-shared">' + panel + renderVisualExplanation(visual) + "</div>" : "");
+    return `<button type="button" class="nav-btn written-reveal" data-answer-key="${key}" aria-expanded="${visible}" onclick="toggleWrittenAnswer('${key}')">${visible ? "Hide Answer" : "Reveal Answer"}</button>` + (visible ? '<div class="personal-written-shared">' + panel + renderVisualExplanation(visual, { hideReferences: true }) + "</div>" : "");
 }
 
 function toggleWrittenAnswer(key) {
@@ -53,6 +67,7 @@ function toggleWrittenAnswer(key) {
 }
 
 function renderWritten() {
+    document.getElementById("history-button").hidden = true;
     updatePreviewNotice("written");
     const container = document.getElementById("quiz-container");
     const map = document.getElementById("question-map");
@@ -90,13 +105,14 @@ function renderWritten() {
             lastSection = item.section;
         }
         const button = document.createElement("button");
-        button.className = "map-btn" + (index === writtenIndex ? " active" : "") + (writtenVisited[item.id] ? " written-visited" : "") + (writtenHasAnswer(item) ? "" : " missing-key");
+        const { total, available } = writtenCoverage([item]);
+        button.className = "map-btn" + (index === writtenIndex ? " active" : "") + (writtenVisited[item.id] ? " written-visited" : "") + (available === total ? "" : " missing-key") + (available && available < total ? " partial-key" : "");
         button.textContent = item.number;
-        button.setAttribute("aria-label", item.section + " question " + item.number);
+        button.setAttribute("aria-label", item.section + " question " + item.number + (available < total ? (available ? " · Partial model answers" : " · Model answer unavailable") : ""));
         button.onclick = function () { writtenIndex = index; renderWritten(); saveCurrentSession(); };
         map.appendChild(button);
     });
-    let html = `<div class="written-heading"><span>${writtenEscape(q.section)}</span><span>Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</span></div>`;
+    let html = `<div class="written-heading"><span>${writtenEscape(q.section)}</span><span>Question ${writtenEscape(q.number)}${q.marks == null ? "" : ` · ${writtenEscape(q.marks)} marks`}</span>${writtenLectureMarkup(q)}</div>`;
     html += `<h3 class="question-text written-text">${writtenEscape(formatScientificText(q.question, chosenQuiz, q))}</h3>`;
     if (q.caseText) {
         const paragraphs = q.caseText.replace(/ +(?=(?:Physical examination|Labs tests|Laboratory examinations|Auxiliary examinations|Supplementary inspection):)/gi, "\n\n");
@@ -108,16 +124,21 @@ function renderWritten() {
             html += `<div class="written-subquestion"><p class="written-text">${writtenEscape(sub.number)}. ${writtenEscape(sub.question)}${sub.marks == null ? "" : ` (${writtenEscape(sub.marks)} marks)`}</p>${writtenAnswer('sub-' + writtenIndex + '-' + index, sub.answer, sub.visualExplanation)}</div>`;
         });
     }
-    html += writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
+    const caseNotes = !!q.subquestions?.length && !writtenAnswerText(q.answer).trim() && !q.visualExplanation?.length;
+    html += caseNotes ? '<div class="personal-written-shared"></div>' : writtenAnswer('question-' + writtenIndex, q.answer, q.visualExplanation);
     container.innerHTML = html;
-    const context = { paper: chosenQuiz, mode: "written", question: q, index: writtenIndex };
+    const context = { paper: chosenQuiz, mode: "written", question: q, index: writtenIndex, caseNotes };
     const row = savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "written", q);
+    const heading = container.querySelector(".written-heading");
+    if (heading) { heading.classList.add("practice-metadata"); row.append(heading); }
+    if (typeof attachPracticeRepeats === "function") attachPracticeRepeats(row, chosenQuiz, "written", q);
     personalAnswers.attach(row, context, container.querySelector(":scope > .personal-written-shared"));
     container.querySelectorAll(".written-subquestion > p").forEach((title, index) => {
         const block = title.parentElement;
         const part = q.subquestions[index];
         const row = savedQuestions.attach(title, chosenQuiz, "written", q, part);
-        personalAnswers.attach(row, { ...context, part }, block.querySelector(".personal-written-shared"));
+        if (typeof attachPracticeRepeats === "function") attachPracticeRepeats(row, chosenQuiz, "written", q, part);
+        personalAnswers.attach(row, { ...context, part, caseNotes: false }, block.querySelector(".personal-written-shared"));
     });
 }
 

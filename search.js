@@ -211,8 +211,10 @@
             if (question.requiredChoices === 2) append(preview, "p", "Select two answers.", "academic-notice");
             else if (question.multipleAnswers === true) append(preview, "p", "Select all applicable answers.", "academic-notice");
             if ((item.paper.status === "preview" || item.paper.reviewedStudyAnswers || item.paper.ungradedPractice) && !correct) {
-                const pending = append(preview, "p", "Answer key pending.", "academic-notice");
-                personalAnswers.attach(row, item, pending);
+                const pending = append(preview, "div", null, "progress-notice");
+                append(pending, "strong", "No answer key yet", "pending-key-title");
+                const actions = append(pending, "div", null, "pending-key-actions");
+                personalAnswers.attach(row, item, append(preview, "div"), null, actions);
             } else {
                 attachPersonalPreview(row, item, answerDetails(preview, rationale, true, question.reviewRecommended));
             }

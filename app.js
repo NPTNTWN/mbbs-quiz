@@ -5,6 +5,7 @@
         let score = 0;                
         let activeQuestions = [];     
         let mcqAttempt = null;
+        let practiceAttemptId = null;
 
         function usesMCQChoiceControls() {
             return usesPreviewControls() || mcqAttempt?.mode === "personal";
@@ -24,6 +25,7 @@
 
         function startQuiz() {
             mcqAttempt = null;
+            practiceAttemptId = null;
             activeQuestions = myQuestionBank.map(q => ({ ...q, userAnswer: null }));
             if (ENABLE_SHUFFLE) activeQuestions = shuffleArray(activeQuestions);
             buildQuestionMap();
@@ -60,6 +62,7 @@
 
         function loadQuestion() {
             updatePreviewNotice("mcq");
+            document.getElementById("history-button").hidden = false;
             const container = document.getElementById("quiz-container");
             document.getElementById("prev-btn").disabled = (currentQuestionIndex === 0);
             
@@ -80,7 +83,8 @@
 
             updatePracticeNextButton();
             const q = activeQuestions[currentQuestionIndex];
-            let html = q.caseText ? `<div class="case-box">${formatScientificText(q.caseText, chosenQuiz, q)}</div>` : "";
+            let html = "";
+            if (q.caseText) html += `<div class="case-box">${formatScientificText(q.caseText, chosenQuiz, q)}</div>`;
 if (q.images) {
     q.images.forEach(src => {
         html += `<a href="${src}" target="_blank"><img class="q-image" src="${src}" alt="Image not found: ${src}"></a>`;
@@ -91,14 +95,14 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             if (usesMCQChoiceControls()) {
                 container.innerHTML = html + previewOptions(q);
                 const row = savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
-                const reveal = mcqReview || (!questionOnlyPractice() && q.userAnswer !== null);
+                attachQuestionMetadata(row);
+                if (typeof attachPracticeRepeats === "function") attachPracticeRepeats(row, chosenQuiz, "mcq", q);
+                const reveal = mcqReview || q.userAnswer !== null;
                 const standardPaper = !usesPreviewControls();
-                document.getElementById("mcq-explanation").innerHTML = standardPaper && reveal && hasMCQExplanation(q)
-                    ? `<div id="explanation-box" class="explanation"><strong>Rationale:</strong> ${formatScientificText(q.explanation, chosenQuiz, q)}</div>`
+                document.getElementById("mcq-explanation").innerHTML = standardPaper && reveal
+                    ? standardMCQFeedback(q)
                     : previewExplanation(q);
-                if (reveal && (standardPaper || ((chosenQuiz.reviewedStudyAnswers ||
-                    (chosenQuiz.provisionalAnswers && chosenQuiz.scorePreview)) &&
-                    (mcqScoring.official(q).length || !mixedPractice())))) {
+                if (reveal) {
                     document.getElementById("mcq-explanation").innerHTML += renderVisualExplanation(q.visualExplanation);
                 }
                 showPersonalMCQ(q, row);
@@ -112,19 +116,34 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
                     else if (gradablePreviewQuestion(q) && index === q.userAnswer) extraClass = "incorrect disabled";
                     else extraClass = "disabled";
                 }
-                html += `<button class="option-btn ${extraClass}" onclick="checkAnswer(this, ${index})">${formatScientificText(opt, chosenQuiz, q)}</button>`;
+                const selected = (q.userAnswer ?? q.draftChoices?.[0]) === index;
+                html += `<button class="option-btn ${extraClass}" aria-pressed="${selected}" onclick="checkAnswer(this, ${index})">${formatScientificText(opt, chosenQuiz, q)}</button>`;
             });
             
             let displayStyle = (q.userAnswer !== null) ? "block" : "none";
-            const letters = chosenQuiz.provisionalAnswers ? mcqAnswerLetters(q) : "";
-            const caption = letters ? "Suggested answer: " + letters : "Rationale:";
-            const reviewNotice = q.reviewRecommended ? '<span class="academic-notice">Review recommended</span>' : "";
-            document.getElementById("mcq-explanation").innerHTML = hasMCQExplanation(q) ? `<div id="explanation-box" class="explanation" style="display: ${displayStyle}"><strong>${caption}</strong> ${formatScientificText(q.explanation, chosenQuiz, q)}${reviewNotice}</div>` : "";
+            document.getElementById("mcq-explanation").innerHTML = standardMCQFeedback(q, displayStyle);
             
             const visual = renderVisualExplanation(q.visualExplanation);
             if (visual) document.getElementById("mcq-explanation").insertAdjacentHTML("beforeend", `<div id="visual-answer" style="display: ${displayStyle}">${visual}</div>`);
             container.innerHTML = html;
-            showPersonalMCQ(q, savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q));
+            const row = savedQuestions.attach(container.querySelector(".question-text"), chosenQuiz, "mcq", q);
+            attachQuestionMetadata(row);
+            if (typeof attachPracticeRepeats === "function") attachPracticeRepeats(row, chosenQuiz, "mcq", q);
+            showPersonalMCQ(q, row);
+        }
+
+        function attachQuestionMetadata(row) {
+            const metadata = document.createElement("span");
+            metadata.className = "practice-metadata";
+            metadata.textContent = document.getElementById("stats-tracker").innerText;
+            row.append(metadata);
+        }
+
+        function standardMCQFeedback(question, displayStyle) {
+            const keys = gradablePreviewQuestion(question) ? mcqScoring.official(question) : [];
+            const caption = chosenQuiz.provisionalAnswers ? "Suggested answer" : "Neptewne answer";
+            const explanation = hasMCQExplanation(question) ? formatScientificText(question.explanation, chosenQuiz, question) : "";
+            return mcqFeedback(question, keys, caption, explanation, displayStyle);
         }
 
         function showPersonalMCQ(question, row) {
@@ -134,7 +153,8 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             shared.append(...output.childNodes);
             output.append(shared);
             const grading = question.attemptKey ?? { source: "neptewne", choices: questionOnlyPractice() ? [] : mcqScoring.official(question) };
-            personalAnswers.attach(row, { paper: chosenQuiz, mode: "mcq", question, grading, index: currentQuestionIndex }, shared);
+            const actions = document.querySelector("#quiz-container .pending-key-actions");
+            personalAnswers.attach(row, { paper: chosenQuiz, mode: "mcq", question, grading, index: currentQuestionIndex }, shared, null, actions);
         }
 
         function checkAnswer(btn, selected) {
@@ -142,8 +162,12 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             if (usesPreviewControls() || q.userAnswer !== null || mcqReview) return;
 
             q.userAnswer = selected;
+            q.draftChoices = [];
             const allBtns = document.querySelectorAll(".option-btn");
-            allBtns.forEach(b => b.classList.add("disabled")); 
+            allBtns.forEach((button, index) => {
+                button.classList.add("disabled");
+                button.setAttribute("aria-pressed", String(index === selected));
+            });
             const explanation = document.getElementById("explanation-box");
             if (explanation) explanation.style.display = "block";
             const visual = document.getElementById("visual-answer");
@@ -156,6 +180,8 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
                 score++; 
                 document.getElementById("stats-tracker").innerText = 
                     `Question ${currentQuestionIndex + 1} / ${activeQuestions.length} | Score: ${score} · ${scoringModeLabel()}`;
+                const metadata = document.querySelector("#quiz-container .practice-metadata");
+                if (metadata) metadata.textContent = document.getElementById("stats-tracker").innerText;
             } else if (allBtns[correct]) {
                 btn.classList.add("incorrect");
                 allBtns[correct].classList.add("correct"); 
@@ -190,6 +216,71 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
             }
         }
 
+        document.addEventListener("keydown", event => {
+            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+                event.shiftKey || practiceMode !== "mcq" || mcqStage !== "active" || mcqReview ||
+                isPaused || practiceOverlay || document.getElementById("practice-content").hidden ||
+                document.querySelector("dialog[open], :popover-open")) return;
+            const target = event.target;
+            if (!(target instanceof Element) || target.isContentEditable ||
+                target.closest("input, textarea, select, [role='textbox'], [role='tablist']")) return;
+            if (target.closest("button, a[href], summary, [role='button']") &&
+                !target.closest(".option-btn, #next-btn, #confirm-selection")) return;
+            const number = /^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1] ?? /^[1-5]$/.exec(event.key)?.[0];
+            const key = event.key.toLowerCase();
+            if (!number && ![" ", "arrowleft", "arrowright", "arrowup", "arrowdown", "s"].includes(key)) return;
+            const question = activeQuestions[currentQuestionIndex];
+            if (!question) return;
+            const answered = question.userAnswer !== null;
+            if ((key === "arrowup" || key === "arrowdown") && answered) return;
+            if ((key === "arrowup" || key === "arrowdown") && target.closest("button:not(.option-btn), a[href], summary, [role='button']")) return;
+            const confirm = document.getElementById("confirm-selection");
+            if (key === " " && !number) {
+                const control = target.closest("button, a[href], summary, [role='button']");
+                if (control && !control.matches(".option-btn, #next-btn, #confirm-selection")) return;
+            }
+            event.preventDefault();
+            if (event.repeat) return;
+            const options = document.querySelectorAll("#quiz-container .option-btn");
+            if (key === "arrowup" || key === "arrowdown") {
+                const draft = question.draftChoices || [];
+                const multiple = usesMCQChoiceControls() && isMultipleAnswer(question);
+                const selected = multiple ? draft.at(-1) : draft[0];
+                const index = selected == null ? 0 : Math.max(0, Math.min(options.length - 1, selected + (key === "arrowdown" ? 1 : -1)));
+                if (!options[index]) return;
+                const retained = multiple ? draft.slice(0, -1).filter(choice => choice !== index) : [];
+                question.draftChoices = [...retained, index];
+                options.forEach((option, i) => option.setAttribute("aria-pressed", String(question.draftChoices.includes(i))));
+                const count = document.getElementById("selection-count");
+                if (count) count.textContent = previewSelectionCount(question, question.draftChoices);
+                if (confirm) confirm.disabled = !validPreviewChoices(question.draftChoices, question, true);
+                options[index].focus({ preventScroll: true });
+                saveCurrentSession();
+                return;
+            }
+            if (number) {
+                const index = Number(number) - 1;
+                if (answered || !options[index]) return;
+                options[index].focus({ preventScroll: true });
+                if (usesMCQChoiceControls() && isMultipleAnswer(question)) options[index].click();
+                else {
+                    question.draftChoices = [index];
+                    options.forEach((option, i) => option.setAttribute("aria-pressed", String(i === index)));
+                    saveCurrentSession();
+                }
+            }
+            else if (key === "arrowleft") prevQuestion();
+            else if (key === "s") document.querySelector("#quiz-container [data-bookmark-key]")?.click();
+            else if (key === " " && !answered) {
+                if (usesMCQChoiceControls() && isMultipleAnswer(question)) {
+                    if (confirm && !confirm.disabled) confirm.click();
+                } else if (validSavedDraft(question.draftChoices, question, usesMCQChoiceControls())) {
+                    options[question.draftChoices[0]]?.click();
+                }
+            } else if ((key === " " || key === "arrowright") && answered &&
+                currentQuestionIndex < activeQuestions.length - 1) nextQuestion();
+        });
+
         function jumpToQuestion(index) {
             currentQuestionIndex = index;
             loadQuestion();
@@ -199,12 +290,32 @@ html += `<div class="question-text">${formatScientificText(q.question, chosenQui
 function showFinalScore(container, restored = false) {
     updatePreviewNotice("mcq");
     document.getElementById("mcq-explanation").innerHTML = "";
+    const completedNow = !restored && mcqStage === "active";
     mcqStage = "complete";
     mcqReview = false;
     const answered = answeredMCQCount();
     const unanswered = activeQuestions.length - answered;
-    if (!restored && mcqAttempt?.mode === "personal") mcqScoring.savePersonalResult(mixedPracticeCounts());
-    else if (!restored && unanswered === 0) saveBestResult();
+    if (completedNow) {
+        practiceAttemptId ??= practiceHistory.newId();
+        const counts = mixedPracticeCounts();
+        const personal = mcqAttempt?.mode === "personal";
+        practiceHistory.record(chosenQuiz.id, { id: practiceAttemptId, score: counts.correct,
+            of: counts.gradable, duration: elapsedSeconds, pending: counts.pending,
+            pendingAnswered: counts.pendingAnswered,
+            status: personal ? "Personal keys" : chosenQuiz.provisionalAnswers ? "Provisional" : counts.gradable ? "Verified" : "Ungraded" });
+        if (personal) mcqScoring.savePersonalResult(counts);
+        else if (unanswered === 0) saveBestResult();
+        if (chosenQuiz.provisionalAnswers && !personal && counts.gradable) {
+            try {
+                const key = "mbbsquiz:provisional-result:" + chosenQuiz.id;
+                const prior = JSON.parse(localStorage.getItem(key));
+                localStorage.setItem(key, JSON.stringify({ score: counts.correct, of: counts.gradable,
+                    time: elapsedSeconds, pending: counts.pending, historyId: practiceAttemptId,
+                    legacy: prior?.historyId ? prior.legacy : prior }));
+            }
+            catch (e) { /* Practice remains available without storage. */ }
+        }
+    }
     stopTimer();
     document.getElementById("timer-row").style.display = "none";
     document.getElementById("progress-fill").style.width = (answered / activeQuestions.length * 100) + "%";
@@ -238,6 +349,7 @@ function showFinalScore(container, restored = false) {
             <div class="score-actions">
                 <button class="nav-btn score-primary" onclick="reviewMCQ()">Review Questions</button>
                 <button class="nav-btn score-secondary" onclick="restartMode()">Restart</button>
+                <button class="nav-btn history-result" onclick="practiceHistory.show(chosenQuiz)">History</button>
                 ${typeof writtenQuestionBank !== "undefined" && writtenQuestionBank.length ? `<button class="nav-btn score-secondary" onclick="switchMode('written')">Switch to Written</button>` : ""}
             </div>
         </div>
@@ -289,6 +401,10 @@ function showFinalScore(container, restored = false) {
             if (!isPaused) return;
             isPaused = false;
             closePracticeOverlay();
+            if (practiceMode === "mcq") {
+                const draft = activeQuestions[currentQuestionIndex]?.draftChoices;
+                if (draft?.length) document.querySelectorAll("#quiz-container .option-btn")[draft[0]]?.focus({ preventScroll: true });
+            }
             startTimer();
             saveCurrentSession();
         }
@@ -332,6 +448,7 @@ function showFinalScore(container, restored = false) {
         function beginQuiz() {
             if (incompatibleScoringSave && !confirm("Start a new attempt and replace the saved attempt?")) return;
             incompatibleScoringSave = false;
+            practiceAttemptId = practiceHistory.newId();
             const mode = document.querySelector('input[name="mcq-scoring-mode"]:checked').value;
             mcqAttempt = mcqScoring.create(mode, chosenQuiz, activeQuestions);
             activeQuestions = mcqScoring.apply(activeQuestions, mcqAttempt);
@@ -359,7 +476,8 @@ function saveBestResult() {
         const better = !old || score > old.score ||
             (score === old.score && time !== null && (old.time == null || time < old.time));
         if (better) {
-            localStorage.setItem(key, JSON.stringify({ score: score, of: activeQuestions.length, time: time }));
+            localStorage.setItem(key, JSON.stringify({ score: score, of: activeQuestions.length, time,
+                historyId: practiceAttemptId, legacy: old?.historyId ? old.legacy : old }));
         }
     } catch (e) { /* storage not available, ignore */ }
 }        

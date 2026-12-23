@@ -1,4 +1,4 @@
-// Historical baseline and additional forms. Trace entries are [bank ID, chapter (0 = unclassified), marks].
+// EIS Revision 01 baseline followed by the Ploy expansion. Trace entries are [bank ID, chapter (0 = unclassified), marks].
 document.currentScript.referenceData = (() => {
     const baseline = [
         {"id":"ch7","chapters":[7],"title":"Obstruction of Small Intestine","mcq":6,"written":30},
@@ -200,6 +200,6 @@ document.currentScript.referenceData = (() => {
         }
     }
     return {revision: 2, baseline, papers, groups,
-        coverage: "6 paper forms \u00b7 3 baseline and 3 additional forms",
-        methodology: "Each of six forms contributes 100 marks. The baseline preserves the 2016\u20132018 mapping and its inferred mark allocations. The additional forms are labelled 2015 B, 2020 A and 2021 A. Alternate year annotations are unverified. 2015 A remains incomplete and outside the ranking. The 2021 A Q26\u201328 lumbar images are absent. Ambiguous items and the unsplit 2020 A shoulder case remain unclassified. Liver chapters 10\u201311 share one weight. Unclassified marks remain in the denominators. Historical weights describe these source forms."};
+        coverage: "6 paper forms \u00b7 3 EIS baseline and 3 Ploy forms",
+        methodology: "Each of six forms contributes 100 marks. The EIS Revision 01 baseline preserves the 2016\u20132018 mapping and its inferred mark allocations. The expansion uses the Ploy forms labelled 2015-B, 2020-A (2025) and 2021-A (2026). Parenthetical years are unverified. 2015 A remains incomplete and outside the ranking. The 2021 A Q26\u201328 lumbar images are absent. Ambiguous items and the unsplit 2020 A shoulder case remain unclassified. Liver chapters 10\u201311 share one weight. Unclassified marks remain in the denominators. Historical weights describe these source forms."};
 })();

@@ -3,7 +3,7 @@
 document.currentScript.referenceData = {
     revision: 1,
     coverage: "7 paper forms \u00b7 5 baseline papers + 2 provisional Written forms",
-    methodology: "Each paper contributes 100 marks. The 500-mark baseline covers 2015, 2016, 2017, 2018 and 2021. The 200-mark expansion adds the forms labelled 2020 A and 2020 B. Their examination years lack independent confirmation, and Form A includes a conflicting case date. MCQ marks come from 2015 and 2016 only, with one mark inferred per question. Written case splits use printed subpart marks where available. Unclassified marks, including the 2015 open case, remain in the denominator.",
+    methodology: "Each paper contributes 100 marks. The 500-mark baseline covers 2015, 2016, 2017, 2018 and 2021. The 200-mark expansion adds the Ploy forms labelled 2020 A and 2020 B. Their examination years lack independent confirmation, and Form A Case 2 retains its internal 2024 date. MCQ marks come from 2015 and 2016 only, with one mark inferred per question. Written case splits use printed subpart marks where available. Unclassified marks, including the 2015 open case, remain in the denominator.",
     phaseTotals: {"baseline":{"mcq":60,"written":440},"expansion":{"mcq":0,"written":200}},
     groups: [
         {"id":"unclassified","chapters":[],"title":"Unclassified","mcq":5,"written":59},

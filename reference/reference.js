@@ -1,3 +1,76 @@
+// Repeat references are populated only from the validated Analysis dataset.
+let practiceRepeatData = null;
+let practiceRepeatMappings = null;
+let practiceRepeatPopoverId = 0;
+function attachPracticeRepeats(row, paper, mode, question, part) {
+    if (!row || !practiceRepeatData) return;
+    const type = mode === "mcq" ? "MCQ" : "Written";
+    if (practiceRepeatMappings && type === "MCQ" && !question.id) {
+        const number = Number(question.number || /^\s*(\d+)/.exec(question.question)?.[1]);
+        const entry = practiceRepeatMappings.find(item => item.paperId === paper.id && item.type === "mcq" && item.position === number);
+        if (!entry || entry.sourceQuestionText !== question.question ||
+            JSON.stringify(entry.sourceOptions) !== JSON.stringify(question.options) ||
+            (entry.sourceCaseText || "") !== (question.caseText || "")) return;
+    }
+    const rawNumber = String(question.number || /^\s*(\d+)/.exec(question.question)?.[1] || "");
+    const locator = type === "MCQ" ? (/^36[ab]$/i.test(rawNumber) ? `36(${rawNumber.slice(-1).toLowerCase()})` : Number(rawNumber)) :
+        (part || question).id?.slice(paper.id.length + 1);
+    const matches = ref => {
+        if (ref.paperId !== paper.id || ref.type !== type) return false;
+        return ref.locator === locator;
+    };
+    const parentLocator = part && question.id?.slice(paper.id.length + 1);
+    const groups = practiceRepeatData.groups.filter(group => group.refs.some(matches) &&
+        !group.refs.some(ref => parentLocator && ref.paperId === paper.id && ref.type === type && ref.locator === parentLocator));
+    if (!groups.length) return;
+    const refs = groups.flatMap(group => group.refs);
+    const unique = [...new Map(refs.map(ref => [[ref.paperId, ref.type, ref.locator].join('/'), ref])).values()];
+    const other = unique.filter(ref => !matches(ref));
+    if (!other.length) return;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "practice-repeat";
+    trigger.textContent = `↻ ×${unique.length}`;
+    trigger.setAttribute("aria-label", `Repeated question, ${unique.length} occurrences`);
+    const content = document.createElement("div");
+    content.className = "practice-repeat-popover";
+    content.id = `practice-repeat-${++practiceRepeatPopoverId}`;
+    content.setAttribute("popover", "auto");
+    trigger.setAttribute("popovertarget", content.id);
+    const append = (tag, text, parent = content) => {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        parent.append(element);
+    };
+    const labels = new Map(practiceRepeatData.papers.map(item => [item.id, item.label]));
+    append("strong", `${unique.length} occurrences`);
+    const list = document.createElement("ul");
+    content.append(list);
+    for (const ref of unique) {
+        append("li", `${labels.get(ref.paperId) || ref.paperId} · ${ref.type} ${ref.locator}` +
+            (matches(ref) ? " (current)" : "") + (ref.scope ? ` · ${ref.scope}` : "") +
+            (ref.matchType ? ` · ${ref.matchType}` : ""), list);
+    }
+    if (practiceRepeatData.status === "provisional") append("small", "Provisional repeat mapping");
+    content.addEventListener("beforetoggle", event => {
+        if (event.newState !== "open") return;
+        const bounds = trigger.getBoundingClientRect();
+        const viewport = document.documentElement;
+        const width = Math.min(336, viewport.clientWidth - 16);
+        const anchorTop = Math.max(8, Math.min(bounds.top, viewport.clientHeight - 8));
+        const anchorBottom = Math.max(8, Math.min(bounds.bottom, viewport.clientHeight - 8));
+        const below = viewport.clientHeight - anchorBottom - 14;
+        const above = anchorTop - 14;
+        const opensAbove = below < 220 && above > below;
+        content.style.width = `${width}px`;
+        content.style.left = `${Math.max(8, Math.min(bounds.left, viewport.clientWidth - width - 8))}px`;
+        content.style.maxHeight = `${Math.max(0, opensAbove ? above : below)}px`;
+        content.style.top = opensAbove ? "auto" : `${anchorBottom + 6}px`;
+        content.style.bottom = opensAbove ? `${viewport.clientHeight - anchorTop + 6}px` : "auto";
+    });
+    row.append(trigger, content);
+}
+
 // A reference view suspends the current practice UI without replacing its DOM or mode.
 const initializeReferenceViews = async (paper, writtenAvailable) => {
     if (typeof referenceConfig === "undefined") return;
@@ -6,8 +79,9 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
     const labels = { analysis: "Analysis", lectures: "Lectures" };
     const subjectConfig = referenceConfig?.subjects?.[paper.subject];
     const allowFixtures = localDevelopment && /^\d+\.\d+\.\d+-dev\.\d+$/.test(appInfo.version);
-    const releaseAnalysis = appInfo.version === "12.12.0";
+    const releaseAnalysis = appInfo.version === "12.13.0";
     const referenceLoads = new Map();
+    let repeatMappingSource = null;
     const views = await Promise.all(Object.entries(labels).map(async ([key, label]) => {
         const settings = subjectConfig?.[key];
         if (referenceConfig?.enabled?.[key] !== true || settings?.enabled !== true) return null;
@@ -19,7 +93,7 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             if (!useRanking && !useRepeats) return null;
             const projection = settings.projectionFile ? Promise.all([
                 loadReferenceData(settings.projectionFile), loadReferenceData(settings.dataFile)
-            ]).then(([project, source]) => typeof project === "function" ? project(source) : null).catch(() => null) : null;
+            ]).then(([project, source]) => { repeatMappingSource = source; return typeof project === "function" ? project(source) : null; }).catch(() => null) : null;
             const [ranking, factory, data, projected] = await Promise.all([
                 !projection && useRanking && loadReferenceData(surgery ? "reference/analysis/surgery-ii.js" : settings.rankingFile),
                 useRepeats && loadReferenceData("reference/analysis/repeated-questions.js"),
@@ -31,6 +105,12 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
                 ? { Overall: 600, MCQ: 240, Written: 360 } : { Overall: 700, MCQ: 60, Written: 640 });
             const ranked = useRanking && rankingData ? buildRanking(rankingData, totals) : null;
             const compose = typeof factory === "function" && factory(projection ? projected?.repeats : data, setPressed, navState);
+            if (compose) {
+                practiceRepeatData = projection ? projected?.repeats : data;
+                practiceRepeatMappings = repeatMappingSource?.questionMappings ?? null;
+                if (practiceMode === "mcq" && mcqStage === "active") loadQuestion();
+                else if (practiceMode === "written" && writtenStage === "active") renderWritten();
+            }
             const content = compose ? compose(ranked) : ranked;
             if (content && (!compose || !ranked)) navState.state.module = ranked ? "ranking" : "repeats";
             return content ? { key, label, content } : null;
@@ -61,6 +141,21 @@ const initializeReferenceViews = async (paper, writtenAvailable) => {
             ? { key, label, description: data.description } : null;
     }));
     const available = views.filter(Boolean);
+    const lectures = available.find(view => view.key === "lectures");
+    if ((allowFixtures || releaseAnalysis) && writtenAvailable && lectures?.titles && paper.subject === "Surgery II") {
+        const source = await loadReferenceData("reference/analysis/surgery-ii.js");
+        const rows = source?.papers?.find(entry => entry.id === paper.id)?.written ?? [];
+        for (const [id, chapter] of rows) {
+            const title = lectures.titles[chapter - 1];
+            if (!title || lectures.provisional?.has(chapter - 1)) continue;
+            const label = `Chapter ${String(chapter).padStart(2, "0")} — ${title}`;
+            writtenLectureLabels.set(id, [...new Set([...(writtenLectureLabels.get(id) ?? []), label])]);
+        }
+        const heading = document.querySelector("#quiz-container .written-heading");
+        if (heading && !heading.querySelector(".written-lecture")) {
+            heading.insertAdjacentHTML("beforeend", writtenLectureMarkup(writtenQuestionBank[writtenIndex]));
+        }
+    }
     if (!available.length || !(await loadStyles())) {
         if (navState.state.view !== "practice") navState.update({view: "practice"});
         return;

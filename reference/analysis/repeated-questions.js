@@ -21,7 +21,7 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         ids.add(g.id);
         const locators = new Set();
         for (const r of g.refs) {
-            if (!r || !papers.has(r.paperId) ||
+            if (!r || !papers.has(r.paperId) || (surgery && r.page == null && r.paragraph == null) ||
                 (mapped && !["exact", "equivalent"].includes(r.matchType)) ||
                 (r.page != null && (!Number.isInteger(r.page) || r.page < 1)) ||
                 (r.paragraph != null && (!Number.isInteger(r.paragraph) || r.paragraph < 1)) ||
@@ -134,6 +134,7 @@ document.currentScript.referenceData = function buildRepeatedQuestions(data, set
         add(definitions, "dd", description);
     }
     if (mapped) add(guide, "small", data.methodology);
+    else add(guide, "small", "Sources: SURGERY II FINAL COMBINED.pdf and Surgery II Final (Ploy).docx. The parenthetical years on the Ploy forms remain unverified.");
     render(["MCQ", "Written"].includes(navState.state.repeatFilter) ? navState.state.repeatFilter : overall);
     return compose;
 };

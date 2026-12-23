@@ -1,3 +1,4 @@
+// Source: MBBS Courses.xlsx, Home sheet. IDs match the workbook No. column.
 const curriculumCourses = [
   // Year 1, Semester 1
   {

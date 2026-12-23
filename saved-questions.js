@@ -152,6 +152,7 @@ const savedQuestions = (() => {
         const id = key(entry);
         const row = document.createElement("div");
         row.className = "bookmark-row";
+        if (title.closest("#quiz-container")) row.classList.add("practice-toolbar");
         const button = document.createElement("button");
         button.type = "button";
         button.className = "nav-btn bookmark-button";

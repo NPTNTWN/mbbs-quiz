@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NEPTAAN | Quiz</title>
-    <script src="theme.js?v=12.12.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.12.0">
+    <script src="theme.js?v=12.13.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.13.0">
 </head>
 
 <body class="quiz-page">
@@ -23,6 +23,12 @@
             <h2 id="page-title">Loading...</h2>
         </div>
 
+        <dialog id="practice-history" class="search-dialog" aria-labelledby="history-title">
+            <h2 id="history-title">MCQ practice history</h2>
+            <div class="history-content"></div>
+            <form method="dialog"><button class="nav-btn history-close" autofocus>Close</button></form>
+        </dialog>
+
         <div id="practice-modes" class="practice-modes" style="display:none" aria-label="Practice mode">
             <button type="button" class="mode-btn active" id="mode-mcq" onclick="switchMode('mcq')" aria-pressed="true">MCQ</button>
             <button type="button" class="mode-btn" id="mode-written" onclick="switchMode('written')" aria-pressed="false">Written</button>
@@ -38,6 +44,7 @@
             <div class="timer-row" id="timer-row" style="display:none">
                 <span id="timer-display" class="timer-display">⏱ 00:00</span>
                 <div class="timer-actions">
+                    <button type="button" id="history-button" class="pause-btn" aria-label="MCQ practice history" title="History" hidden onclick="practiceHistory.show(chosenQuiz)">◷</button>
                     <button id="pause-btn" class="pause-btn" onclick="pauseQuiz()">Pause</button>
                     <button class="pause-btn" onclick="requestFinish()">Finish</button>
                 </div>
@@ -89,20 +96,21 @@
     </div>
 
     <!-- SCRIPTS: the order matters (list first, then the functions, then the page script) -->
-    <script src="curriculum-data.js?v=12.12.0"></script>
-    <script src="quizzes.js?v=12.12.0"></script>
-    <script src="science-typography.js?v=12.12.0"></script>
-    <script src="preview.js?v=12.12.0"></script>
-    <script src="visual-explanations.js?v=12.12.0"></script>
-    <script src="saved-questions.js?v=12.12.0"></script>
-    <script src="personal-answers.js?v=12.12.0"></script>
-    <script src="mcq-scoring.js?v=12.12.0"></script>
-    <script src="app.js?v=12.12.0"></script>
-    <script src="written.js?v=12.12.0"></script>
-    <script src="session.js?v=12.12.0"></script>
-    <script src="quiz-header.js?v=12.12.0"></script>
-    <script defer src="reference/config.js?v=12.12.0"></script>
-    <script defer src="reference/reference.js?v=12.12.0"></script>
+    <script src="curriculum-data.js?v=12.13.0"></script>
+    <script src="quizzes.js?v=12.13.0"></script>
+    <script src="science-typography.js?v=12.13.0"></script>
+    <script src="preview.js?v=12.13.0"></script>
+    <script src="visual-explanations.js?v=12.13.0"></script>
+    <script src="saved-questions.js?v=12.13.0"></script>
+    <script src="personal-answers.js?v=12.13.0"></script>
+    <script src="mcq-scoring.js?v=12.13.0"></script>
+    <script src="practice-history.js?v=12.13.0"></script>
+    <script src="app.js?v=12.13.0"></script>
+    <script src="written.js?v=12.13.0"></script>
+    <script src="session.js?v=12.13.0"></script>
+    <script src="quiz-header.js?v=12.13.0"></script>
+    <script defer src="reference/config.js?v=12.13.0"></script>
+    <script defer src="reference/reference.js?v=12.13.0"></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -128,6 +136,11 @@
         if (!canPracticePaper(chosenQuiz)) {
             location.replace("index.html");
         } else {
+            const homeReturn = new URL("index.html", location.href);
+            homeReturn.searchParams.set("returnPaper", chosenQuiz.id);
+            const returnPosition = new URLSearchParams(location.search).get("returnPosition");
+            if (returnPosition) homeReturn.searchParams.set("returnPosition", returnPosition);
+            document.querySelector(".back-link").href = homeReturn.href;
             document.title = chosenQuiz.title;
             document.getElementById("page-title").innerText = chosenQuiz.title;
 

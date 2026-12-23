@@ -1,3 +1,4 @@
+// 2022-1_2 Immunology Original.docx, Immunology 2022-2. Answers pending.
 const myQuestionBank = [
     {"id":"immuno2022-2-mcq-1","number":"1","section":"I. Single item choice question. (1 point per question 30 points)","marks":1,"question":"1. Which one of the following is primary lymphoid organ?","options":["A. Lymph node","B. Thymus","C. Spleen","D. Liver","E. Mucosal-associated"],"answerIndex":1,"explanation":"","answerStatus":"provisional","reviewRecommended":true},
     {"id":"immuno2022-2-mcq-2","number":"2","section":"I. Single item choice question. (1 point per question 30 points)","marks":1,"question":"2. The C3 convertase in alternative pathway of complement is","options":["A. C3bBb","B. C4b2a","C. C4b2a3b","D. C3bnBb","E. C5b678"],"answerIndex":0,"explanation":"","answerStatus":"provisional"},

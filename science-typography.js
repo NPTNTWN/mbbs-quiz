@@ -25,6 +25,7 @@ const scientificAuditItems = {
     surg2016: [14, 17, 19, 26, 27, 28, 29, 35, 36, 37, 38, 39, 40],
     surg2017: [13, 17, 20, 31, 32, 33, 34],
     surg2018: [9, 11, 13, 20, 25, 29, 30, 31, 35, 36, 37, 38, 39, 40, "surg2018-long-2"],
+    surg2021a: [34, 35, 36],
 };
 
 const scientificNotation = new Map([

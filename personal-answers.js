@@ -51,12 +51,38 @@ const personalAnswers = (() => {
         item.options, item.requiredChoices, item.multipleAnswers, item.images, item.imageLabels,
         item.number, item.section, item.type, item.marks];
 
+    function compatibleShape(paper, question) {
+        const current = shape(question);
+        const reviewed = {
+            "surg2021a-mcq-26": "bf45683a:748",
+            "surg2021a-mcq-27": "5080f2aa:749",
+            "surg2021a-mcq-28": "bf71f54:829",
+            "surg2020a-case-2": "781d5b83:509"
+        };
+        if (!reviewed[question.id]) return current;
+        const serialized = JSON.stringify(current);
+        let hash = 2166136261;
+        for (let i = 0; i < serialized.length; i++) hash = Math.imul(hash ^ serialized.charCodeAt(i), 16777619);
+        if ((hash >>> 0).toString(16) + ":" + serialized.length !== reviewed[question.id]) return current;
+        if (paper.id === "surg2021a" && question.id.startsWith("surg2021a-mcq-")) {
+            current[2] = current[2].replace(" The X-ray film is shown below.",
+                " [Accompanied by Lumbar Spine X-Ray / CT images] [Referenced lumbar X-ray / CT images are absent from the supplied DOCX.]");
+            current[6] = undefined;
+        } else if (paper.id === "surg2020a" && question.id === "surg2020a-case-2") {
+            current[2] = current[2].replace("The patient goes to the emergency department for an X-ray. The result is shown in the figure.",
+                "The patient goes to the emergency department for an X-ray (showing a fracture of the surgical neck of the right humerus / shoulder joint dislocation).");
+            current[6] = undefined;
+            current[7] = undefined;
+        }
+        return current;
+    }
+
     function identity({ paper, mode, question, index, part }) {
         return {
             bank: JSON.stringify([paper.id, mode]),
             slot: JSON.stringify([index, part ? question.subquestions.indexOf(part) : null]),
             bookmark: JSON.stringify([savedQuestions.questionId(question), part ? savedQuestions.questionId(part) : null]),
-            fingerprint: JSON.stringify([shape(question), question.subquestions?.map(shape), part && shape(part)])
+            fingerprint: JSON.stringify([compatibleShape(paper, question), question.subquestions?.map(shape), part && shape(part)])
         };
     }
 
@@ -260,7 +286,7 @@ const personalAnswers = (() => {
         (form.querySelector('.personal-letters [aria-pressed="true"], .personal-letters button') ?? text).focus();
     }
 
-    function attach(row, context, shared, disclosure) {
+    function attach(row, context, shared, disclosure, actions) {
         if (!row || !shared) return;
         const id = identity(context);
         const mcq = context.mode === "mcq";
@@ -272,19 +298,22 @@ const personalAnswers = (() => {
         status.setAttribute("role", "status");
         const editLabel = context.part ? "Edit personal answer for part " + context.part.number : "Edit personal answer";
         shared.classList.add("personal-shared");
-        const edit = button("", () => editor(edit, context, id, refresh), "nav-btn bookmark-button personal-edit");
-        edit.innerHTML = pencil;
+        const edit = button("", () => editor(edit, context, id, refresh),
+            actions ? "nav-btn personal-edit" : "nav-btn bookmark-button personal-edit");
+        if (!actions) edit.innerHTML = pencil;
         edit.setAttribute("aria-label", editLabel);
         edit.title = editLabel;
         row.classList.add("personal-controls");
-        row.insertBefore(edit, row.querySelector(".bookmark-status"));
+        if (actions) actions.replaceChildren(edit);
+        else row.insertBefore(edit, row.querySelector(".bookmark-status"));
         shared.before(area);
         area.append(status);
         const content = node("div");
         area.prepend(content);
         const comparison = node("details", "", "personal-comparison");
-        comparison.append(node("summary", "Neptewne Answer"));
-        if (official.length) comparison.append(node("p", "Neptewne key: " + letters(official)));
+        comparison.append(node("summary", mcq && actions && !official.length ? "Neptewne rationale" : "Neptewne Answer"));
+        const hasAnswerHeading = !!shared.querySelector(".mcq-answer-heading");
+        if (official.length && !hasAnswerHeading) comparison.append(node("p", "Neptewne key: " + letters(official)));
 
         function refresh() {
             const records = read();
@@ -308,11 +337,17 @@ const personalAnswers = (() => {
             } else {
                 area.after(shared);
                 shared.hidden = false;
-                if (!hasShared) content.append(button("Add Answer", event => editor(event.currentTarget, context, id, refresh, edit)));
+                if (!hasShared && !actions && !context.caseNotes) content.append(button(mcq ? "Add personal answer" : "Add Answer",
+                    event => editor(event.currentTarget, context, id, refresh, edit)));
             }
             const grading = context.grading;
-            if (grading && (!current?.choices.length ||
-                letters(grading.choices) !== letters(current.choices))) {
+            const sameKey = choices => grading.choices.length === choices.length &&
+                grading.choices.every(index => choices.includes(index));
+            const repeatsHeading = grading?.source === "neptewne" && !current && hasAnswerHeading && sameKey(official);
+            const repeatsPersonal = grading?.source === "personal" && current?.choices.length &&
+                sameKey(current.choices) && (!official.length || sameKey(official));
+            if (grading && (!actions || grading.choices.length || grading.source === "invalidated") &&
+                !repeatsHeading && !repeatsPersonal) {
                 const source = grading.source === "personal" ? "Personal" : "Neptewne";
                 const label = grading.choices.length
                     ? "Grading key (" + source + "): " + letters(grading.choices)
@@ -321,7 +356,10 @@ const personalAnswers = (() => {
             }
             if (outdated) content.append(node("p", "Outdated personal answer · open the editor to review.", "search-meta"));
             edit.classList.toggle("has-personal-answer", !!current);
-            edit.setAttribute("aria-label", current ? editLabel + " (saved)" : editLabel);
+            const label = actions ? current ? "Edit personal answer" : "Add personal answer"
+                : current ? editLabel + " (saved)" : editLabel;
+            if (actions) edit.textContent = edit.title = label;
+            edit.setAttribute("aria-label", label);
         }
         if (disclosure) {
             const sync = () => { edit.hidden = !disclosure.open; };

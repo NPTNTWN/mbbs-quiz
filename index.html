@@ -5,10 +5,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Neptewne</title>
-    <script src="theme.js?v=12.12.0"></script>
-    <link rel="stylesheet" href="style.css?v=12.12.0">
-    <link rel="stylesheet" href="academic.css?v=12.12.0">
-    <link rel="stylesheet" href="grade-calculator.css?v=12.12.0">
+    <script>
+        (() => {
+            const address = new URL(location.href);
+            const paperId = address.searchParams.get("returnPaper");
+            if (paperId === null) return;
+            const savedPosition = address.searchParams.get("returnPosition")?.split(",").map(Number);
+            address.searchParams.delete("returnPaper");
+            address.searchParams.delete("returnPosition");
+            try { history.replaceState(history.state, "", address.href); }
+            catch { /* The return link still works if history is unavailable. */ }
+            const page = document.documentElement;
+            page.style.visibility = "hidden";
+            document.addEventListener("DOMContentLoaded", () => requestAnimationFrame(() => {
+                try {
+                    if (typeof quizList === "undefined") return;
+                    const paper = quizList.find(entry => entry.id === paperId);
+                    if (!paper) return;
+                    const year = document.getElementById("semester-" + paperSemester(paper))?.closest(".semester-section");
+                    const card = [...(year?.querySelectorAll("[data-return-subject]") ?? [])].find(element =>
+                        element.dataset.returnSubject === encodeURIComponent(paper.subject));
+                    const chip = [...(card?.querySelectorAll("[data-return-paper]") ?? [])].find(element =>
+                        element.dataset.returnPaper === paperId);
+                    const box = chip?.getBoundingClientRect();
+                    const layout = box && [innerWidth, innerHeight, box.top + scrollY, box.left, box.width, box.height,
+                        document.scrollingElement.scrollHeight];
+                    if (layout && savedPosition?.length === layout.length + 1 && savedPosition[0] >= 0 &&
+                        layout.every((value, index) => Math.abs(value - savedPosition[index + 1]) < 2)) {
+                        window.scrollTo({ top: savedPosition[0], behavior: "instant" });
+                    } else {
+                        (chip ?? card ?? year)?.scrollIntoView({ block: chip ? "center" : "start", behavior: "instant" });
+                    }
+                } finally {
+                    page.style.removeProperty("visibility");
+                }
+            }), { once: true });
+        })();
+    </script>
+    <script src="theme.js?v=12.13.0"></script>
+    <link rel="stylesheet" href="style.css?v=12.13.0">
+    <link rel="stylesheet" href="academic.css?v=12.13.0">
+    <link rel="stylesheet" href="grade-calculator.css?v=12.13.0">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
 </head>
 <body>
@@ -151,13 +188,13 @@
 
     </div>
 
-    <script src="curriculum-data.js?v=12.12.0"></script>
-    <script src="quizzes.js?v=12.12.0"></script>
-    <script src="science-typography.js?v=12.12.0"></script>
-    <script src="saved-questions.js?v=12.12.0" defer></script>
-    <script src="personal-answers.js?v=12.12.0" defer></script>
-    <script src="search.js?v=12.12.0" defer></script>
-    <script src="grade-calculator.js?v=12.12.0" defer></script>
+    <script src="curriculum-data.js?v=12.13.0"></script>
+    <script src="quizzes.js?v=12.13.0"></script>
+    <script src="science-typography.js?v=12.13.0"></script>
+    <script src="saved-questions.js?v=12.13.0" defer></script>
+    <script src="personal-answers.js?v=12.13.0" defer></script>
+    <script src="search.js?v=12.13.0" defer></script>
+    <script src="grade-calculator.js?v=12.13.0" defer></script>
     <script>
         document.getElementById("site-footer").innerText = footerText();
 
@@ -199,14 +236,15 @@
                 return `<span class="year-chip is-soon"><span class="chip-year">${q.year}</span> <span class="chip-availability">Coming soon</span>${partial}</span>`;
             }
             const inProgress = q.status === "progress";
-            const best = inProgress || q.status === "preview" || q.provisionalAnswers || q.ungradedPractice ? null : getBest(q.id);
+            const best = q.provisionalAnswers ? (() => {
+                try { return JSON.parse(localStorage.getItem("mbbsquiz:provisional-result:" + q.id)) || getBest(q.id); }
+                catch (e) { return null; }
+            })() : inProgress || q.status === "preview" || q.ungradedPractice ? null : getBest(q.id);
             const bestText = best
                 ? `<span class="chip-best">${best.score}/${best.of}${best.time != null ? " · " + fmt(best.time) : ""}</span>`
                 : "";
-
             const pendingText = showPendingKey ? '<span class="chip-availability">Ungraded</span>' : "";
-            const provisionalText = q.provisionalAnswers && q.scorePreview ? '<span class="chip-availability">Provisional</span>' : "";
-            return `<a class="year-chip${inProgress ? " is-progress" : ""}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${partial}${pendingText}${provisionalText}${bestText}</a>`;
+            return `<a class="year-chip${inProgress ? " is-progress" : ""}" data-return-paper="${q.id}" href="quiz.html?set=${q.id}"><span class="chip-year">${q.year}</span> ${sharedModes ? "" : `<span class="chip-availability">${paperModes(q)}</span>`}${partial}${pendingText}${bestText}</a>`;
         }
 
         function semesterCards({ semester, year, papers: registered }) {
@@ -240,7 +278,7 @@
 
             const rows = [
                 { list: all.filter(q => !q.status || q.status === "preview"), label: "", cls: "" },
-                { list: progress, label: "In progress", cls: "row-progress" },
+                { list: progress, label: "", cls: "row-progress" },
                 { list: soon,     label: "",            cls: "row-soon" }
             ];
             const modes = new Set(all.filter(canPracticePaper).map(paperModes));
@@ -269,7 +307,7 @@
             if (!yearsHtml) yearsHtml = `<div class="year-row"><span class="coming-soon">Coming soon</span></div>`;
 
             return `
-            <div class="subject-card${count === 0 ? " is-empty" : ""}">
+            <div class="subject-card${count === 0 ? " is-empty" : ""}" data-return-subject="${encodeURIComponent(s.name)}">
                 <div class="subject-head">
                     <div class="subject-icon">${s.icon}</div>
                     <div class="subject-info">
@@ -284,9 +322,24 @@
             </div>`;
         }
         document.getElementById("menu").innerHTML = semesters.map(semesterCards).join("");
+        function capturePaperPosition(event) {
+            const link = event.target.closest("a[data-return-paper]");
+            if (!link || event.defaultPrevented) return;
+            const box = link.getBoundingClientRect();
+            const position = [scrollY, innerWidth, innerHeight, box.top + scrollY, box.left, box.width, box.height,
+                document.scrollingElement.scrollHeight];
+            const target = new URL(link.href);
+            target.searchParams.set("returnPosition", position.join(","));
+            link.href = target.href;
+        }
+        const paperMenu = document.getElementById("menu");
+        paperMenu.addEventListener("click", capturePaperPosition);
+        paperMenu.addEventListener("auxclick", event => {
+            if (event.button === 1) capturePaperPosition(event);
+        });
     </script>
 
-    <script src="curriculum.js?v=12.12.0"></script>
+    <script src="curriculum.js?v=12.13.0"></script>
     <script>
         initCurriculum();
     </script>
@@ -330,7 +383,7 @@
         });
     </script>
 
-    <script src="academic-data.js?v=12.12.0"></script>
-    <script src="academic.js?v=12.12.0"></script>
+    <script src="academic-data.js?v=12.13.0"></script>
+    <script src="academic.js?v=12.13.0"></script>
 </body>
 </html>
